@@ -1,5 +1,7 @@
 """Kill switch service."""
 
+import asyncio
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -8,10 +10,20 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gateway.audit.writer import write_audit_entry
-from gateway.db.models import ActorType, KillSwitch, KillSwitchScope
+from gateway.db.models import ActorType, Agent, KillSwitch, KillSwitchScope, Order, OrderStatus
 from gateway.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+@dataclass
+class KillResult:
+    """Result of engaging kill switch."""
+
+    engaged: bool
+    orders_canceled: int
+    orders_failed: int
+    tokens_revoked: int
 
 
 class KillSwitchService:
@@ -208,6 +220,185 @@ class KillSwitchService:
         )
 
         return True
+
+    async def engage_with_cancellation(
+        self,
+        agent_id: UUID | None,
+        reason: str,
+        engaged_by: str,
+        cancel_orders: bool = True,
+        cancel_account_wide: bool = False,
+        revoke_tokens: bool = False,
+    ) -> KillResult:
+        """
+        Engage kill switch and optionally cancel orders and revoke tokens.
+
+        Args:
+            agent_id: Agent ID for agent-specific, None for global
+            reason: Reason for engaging
+            engaged_by: Who engaged it
+            cancel_orders: Cancel tracked open orders
+            cancel_account_wide: Use exchange cancel-all (cancels ALL orders on account)
+            revoke_tokens: Revoke agent tokens in scope
+
+        Returns:
+            KillResult with counts
+        """
+        await self.engage(agent_id, reason, engaged_by)
+
+        orders_canceled = 0
+        orders_failed = 0
+        tokens_revoked = 0
+
+        if cancel_orders:
+            canceled, failed = await self._cancel_open_orders(
+                agent_id,
+                cancel_account_wide,
+            )
+            orders_canceled = canceled
+            orders_failed = failed
+
+        if revoke_tokens:
+            tokens_revoked = await self._revoke_tokens(agent_id)
+
+        await write_audit_entry(
+            self._session,
+            ActorType.ADMIN if engaged_by != "system" else ActorType.SYSTEM,
+            engaged_by,
+            "kill_engaged",
+            {
+                "scope": "agent" if agent_id else "global",
+                "agent_id": str(agent_id) if agent_id else None,
+                "reason": reason,
+                "orders_canceled": orders_canceled,
+                "orders_failed": orders_failed,
+                "tokens_revoked": tokens_revoked,
+                "cancel_account_wide": cancel_account_wide,
+            },
+        )
+
+        return KillResult(
+            engaged=True,
+            orders_canceled=orders_canceled,
+            orders_failed=orders_failed,
+            tokens_revoked=tokens_revoked,
+        )
+
+    async def _cancel_open_orders(
+        self,
+        agent_id: UUID | None,
+        cancel_account_wide: bool,
+    ) -> tuple[int, int]:
+        """
+        Cancel open orders for scope.
+
+        Returns:
+            Tuple of (canceled_count, failed_count)
+        """
+        query = select(Order).where(
+            Order.status.in_([
+                OrderStatus.SUBMITTED.value,
+                OrderStatus.OPEN.value,
+                OrderStatus.PARTIALLY_FILLED.value,
+            ])
+        )
+
+        if agent_id:
+            query = query.where(Order.agent_id == agent_id)
+
+        result = await self._session.execute(query)
+        orders = list(result.scalars().all())
+
+        if not orders:
+            return 0, 0
+
+        canceled = 0
+        failed = 0
+
+        for order in orders:
+            try:
+                if order.exchange_order_id:
+                    success = await self._cancel_order_on_exchange(order)
+                    if success:
+                        canceled += 1
+                    else:
+                        failed += 1
+                else:
+                    await self._session.execute(
+                        update(Order)
+                        .where(Order.id == order.id)
+                        .values(status=OrderStatus.CANCELED)
+                    )
+                    canceled += 1
+
+            except Exception as e:
+                logger.warning(
+                    "kill_cancel_order_failed",
+                    order_id=str(order.id),
+                    error=str(e),
+                )
+                failed += 1
+
+        return canceled, failed
+
+    async def _cancel_order_on_exchange(self, order: Order) -> bool:
+        """
+        Cancel order on exchange.
+
+        Returns:
+            True if cancelled successfully
+        """
+        from gateway.exchanges.registry import get_registry
+
+        try:
+            registry = get_registry()
+
+            result = await self._session.execute(
+                select(Agent).where(Agent.id == order.agent_id)
+            )
+            agent = result.scalar_one_or_none()
+            if agent is None:
+                return False
+
+            adapter = await registry.get_adapter(self._session, agent)
+            success = await adapter.cancel_order(order.exchange_order_id, order.symbol)
+
+            if success:
+                await self._session.execute(
+                    update(Order)
+                    .where(Order.id == order.id)
+                    .values(status=OrderStatus.CANCELED)
+                )
+
+            return success
+
+        except Exception as e:
+            logger.warning(
+                "exchange_cancel_failed",
+                order_id=str(order.id),
+                error=str(e),
+            )
+            return False
+
+    async def _revoke_tokens(self, agent_id: UUID | None) -> int:
+        """
+        Revoke tokens in scope.
+
+        Returns:
+            Number of tokens revoked
+        """
+        from gateway.db.models import AgentToken
+
+        now = datetime.now(UTC)
+        query = update(AgentToken).where(AgentToken.revoked_at.is_(None))
+
+        if agent_id:
+            query = query.where(AgentToken.agent_id == agent_id)
+
+        query = query.values(revoked_at=now)
+        result = await self._session.execute(query)
+
+        return result.rowcount
 
     async def release(
         self,

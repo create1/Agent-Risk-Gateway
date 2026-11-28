@@ -1,7 +1,7 @@
 """Redaction filter for secrets in logs and responses."""
 
 import re
-from typing import Any
+from typing import Any, Callable, MutableMapping
 
 _REDACTED = "[REDACTED]"
 
@@ -16,6 +16,12 @@ _SECRET_PATTERNS = [
     re.compile(r"(?i)sk-[a-zA-Z0-9]{24,}"),
     re.compile(r"(?i)pk-[a-zA-Z0-9]{24,}"),
 ]
+
+_SENSITIVE_KEYS = {
+    "password", "passwd", "pwd", "secret", "api_key", "apikey",
+    "api-key", "token", "auth", "authorization", "credential",
+    "private_key", "privatekey", "secret_key", "secretkey",
+}
 
 
 def register_secret(value: str) -> None:
@@ -71,16 +77,11 @@ def redact_dict(data: dict[str, Any], depth: int = 0, max_depth: int = 10) -> di
         return {"_truncated": "max depth exceeded"}
 
     result: dict[str, Any] = {}
-    sensitive_keys = {
-        "password", "passwd", "pwd", "secret", "api_key", "apikey",
-        "api-key", "token", "auth", "authorization", "credential",
-        "private_key", "privatekey", "secret_key", "secretkey",
-    }
 
     for key, value in data.items():
         key_lower = key.lower()
 
-        if any(s in key_lower for s in sensitive_keys):
+        if any(s in key_lower for s in _SENSITIVE_KEYS):
             result[key] = _REDACTED
         elif isinstance(value, str):
             result[key] = redact_string(value)
@@ -141,3 +142,87 @@ def redact(data: Any) -> Any:
         return redact_list(data)
     else:
         return data
+
+
+def redact_processor(
+    logger: Any,
+    method_name: str,
+    event_dict: MutableMapping[str, Any],
+) -> MutableMapping[str, Any]:
+    """
+    Structlog processor that redacts secrets from log events.
+
+    Add this to the structlog processor chain to automatically
+    redact secrets from all log output.
+
+    Example:
+        structlog.configure(
+            processors=[
+                ...,
+                redact_processor,
+                structlog.dev.ConsoleRenderer(),
+            ]
+        )
+    """
+    for key, value in list(event_dict.items()):
+        if key in ("event", "logger", "level", "timestamp"):
+            continue
+
+        key_lower = key.lower()
+        if any(s in key_lower for s in _SENSITIVE_KEYS):
+            event_dict[key] = _REDACTED
+        elif isinstance(value, str):
+            event_dict[key] = redact_string(value)
+        elif isinstance(value, dict):
+            event_dict[key] = redact_dict(value)
+        elif isinstance(value, list):
+            event_dict[key] = redact_list(value)
+
+    if "event" in event_dict and isinstance(event_dict["event"], str):
+        event_dict["event"] = redact_string(event_dict["event"])
+
+    return event_dict
+
+
+class RedactingMiddleware:
+    """
+    ASGI middleware that redacts secrets from responses.
+
+    Wraps response bodies and headers to prevent secret leakage.
+    """
+
+    def __init__(self, app: Any) -> None:
+        """Initialize middleware with ASGI app."""
+        self.app = app
+
+    async def __call__(self, scope: dict, receive: Callable, send: Callable) -> None:
+        """Process ASGI request."""
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def redacting_send(message: dict) -> None:
+            if message["type"] == "http.response.body":
+                body = message.get("body", b"")
+                if body:
+                    try:
+                        text = body.decode("utf-8")
+                        redacted = redact_string(text)
+                        message["body"] = redacted.encode("utf-8")
+                    except UnicodeDecodeError:
+                        pass
+
+            elif message["type"] == "http.response.start":
+                headers = message.get("headers", [])
+                redacted_headers = []
+                for name, value in headers:
+                    name_str = name.decode("utf-8").lower() if isinstance(name, bytes) else name.lower()
+                    if any(s in name_str for s in _SENSITIVE_KEYS):
+                        redacted_headers.append((name, b"[REDACTED]"))
+                    else:
+                        redacted_headers.append((name, value))
+                message["headers"] = redacted_headers
+
+            await send(message)
+
+        await self.app(scope, receive, redacting_send)
