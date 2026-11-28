@@ -169,8 +169,8 @@ class PaperEngine(ExchangeAdapter):
 
         return OrderBook(
             symbol=symbol,
-            bids=[OrderBookLevel(Decimal(str(p)), Decimal(str(a))) for p, a in ob.get("bids", [])],
-            asks=[OrderBookLevel(Decimal(str(p)), Decimal(str(a))) for p, a in ob.get("asks", [])],
+            bids=[OrderBookLevel(Decimal(str(level[0])), Decimal(str(level[1]))) for level in ob.get("bids", [])],
+            asks=[OrderBookLevel(Decimal(str(level[0])), Decimal(str(level[1]))) for level in ob.get("asks", [])],
             timestamp=datetime.fromtimestamp(ob["timestamp"] / 1000, tz=UTC) if ob.get("timestamp") else datetime.now(UTC),
         )
 

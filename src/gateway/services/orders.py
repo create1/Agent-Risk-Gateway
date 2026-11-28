@@ -231,9 +231,10 @@ class OrderService:
             await self._audit_auth_failed(token, "Agent not found")
             raise UnauthorizedError("Agent not found")
 
-        if agent.status.value != "active":
-            await self._audit_auth_failed(token, f"Agent status: {agent.status.value}")
-            raise UnauthorizedError(f"Agent is {agent.status.value}")
+        agent_status = agent.status.value if hasattr(agent.status, "value") else str(agent.status)
+        if agent_status != "active":
+            await self._audit_auth_failed(token, f"Agent status: {agent_status}")
+            raise UnauthorizedError(f"Agent is {agent_status}")
 
         self._validate_request(request)
 

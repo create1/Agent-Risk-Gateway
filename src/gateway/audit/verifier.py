@@ -86,9 +86,10 @@ async def verify_audit_chain(
                     error_message=f"prev_hash mismatch at seq {entry.seq}",
                 )
 
+            actor_type = entry.actor_type.value if hasattr(entry.actor_type, "value") else str(entry.actor_type)
             entry_data = {
                 "ts": entry.ts.isoformat(),
-                "actor_type": entry.actor_type.value,
+                "actor_type": actor_type,
                 "actor_id": entry.actor_id,
                 "event_type": entry.event_type,
                 "payload": entry.payload,
