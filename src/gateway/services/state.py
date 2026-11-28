@@ -1,7 +1,7 @@
 """Agent state tracking (daily notional, PnL, rate counters)."""
 
 import time
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -11,7 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gateway.db.models import AgentMode, Order, OrderStatus, Position
 from gateway.logging import get_logger
-from gateway.settings import get_settings
 
 logger = get_logger(__name__)
 
@@ -141,7 +140,7 @@ class StateService:
             except redis.RedisError as e:
                 logger.warning("redis_rate_error", error=str(e))
 
-        minute_ago = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+        minute_ago = datetime.now(UTC).replace(second=0, microsecond=0)
         result = await self._session.execute(
             select(func.count())
             .select_from(Order)

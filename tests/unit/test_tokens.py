@@ -1,4 +1,8 @@
-"""Tests for agent token authentication."""
+"""Tests for agent token authentication.
+
+NOTE: Database tests require PostgreSQL because they use ARRAY types.
+They are skipped when running against SQLite.
+"""
 
 from datetime import datetime, timedelta, timezone
 
@@ -13,6 +17,14 @@ from gateway.auth.tokens import (
     TOKEN_PREFIX,
 )
 from gateway.db.models import Agent, AgentMode, AgentStatus, AgentToken
+
+
+def _using_sqlite():
+    try:
+        from gateway.db.session import DATABASE_URL
+        return "sqlite" in DATABASE_URL
+    except Exception:
+        return True
 
 
 class TestGenerateToken:
@@ -34,6 +46,7 @@ class TestGenerateToken:
         assert len(set(tokens)) == 100
 
 
+@pytest.mark.skipif(_using_sqlite(), reason="ARRAY type requires PostgreSQL")
 class TestCreateToken:
     """Tests for token creation."""
 
@@ -70,6 +83,7 @@ class TestCreateToken:
         assert diff < 60
 
 
+@pytest.mark.skipif(_using_sqlite(), reason="ARRAY type requires PostgreSQL")
 class TestValidateToken:
     """Tests for token validation."""
 
@@ -146,6 +160,7 @@ class TestValidateToken:
         assert result is not None
 
 
+@pytest.mark.skipif(_using_sqlite(), reason="ARRAY type requires PostgreSQL")
 class TestRevokeToken:
     """Tests for token revocation."""
 

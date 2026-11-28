@@ -1,0 +1,27 @@
+# Limit Orders Only Policy
+# No market orders to avoid slippage
+
+agent: limit-only-bot
+mode: paper
+exchange_account: kraken-main
+allocation_usd: "3000"
+
+rules:
+  allowed_symbols: ["BTC/USD", "ETH/USD"]
+  allowed_sides: ["buy", "sell"]
+  allowed_order_types: ["limit"]
+  max_order_notional_usd: "300"
+  daily_notional_cap_usd: "3000"
+  daily_realized_loss_cap_usd: "150"
+  max_open_orders: 8
+  max_orders_per_minute: 10
+  max_position_notional_usd: "1500"
+  max_price_deviation_bps: 50
+  trading_hours_utc: {days: [mon, tue, wed, thu, fri, sat, sun], start: "00:00", end: "23:59"}
+  require_approval_above_usd: "250"
+  allow_short: false
+
+promotion:
+  min_paper_days: 7
+  min_paper_trades: 30
+  max_paper_drawdown_pct: 8

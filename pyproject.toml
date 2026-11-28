@@ -86,6 +86,10 @@ select = [
 ]
 ignore = [
     "S101",  # allow assert in tests
+    "E501",  # line length handled by formatter
+    "S603",  # subprocess call ok when needed
+    "S607",  # partial path ok for alembic
+    "UP042",  # str, Enum pattern for JSON serialization
 ]
 
 [tool.ruff.lint.per-file-ignores]

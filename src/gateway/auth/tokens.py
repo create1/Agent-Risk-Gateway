@@ -3,7 +3,7 @@
 import hmac
 import secrets
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gateway.db.models import Agent, AgentToken
 
-TOKEN_PREFIX = "gw_"
+TOKEN_PREFIX = "gw_"  # noqa: S105
 TOKEN_BYTES = 32
 DEFAULT_EXPIRY_DAYS = 30
 
@@ -67,7 +67,7 @@ async def create_token(
         Tuple of (plaintext_token, AgentToken record)
     """
     full_token, token_hash, prefix = generate_token()
-    expires_at = datetime.now(timezone.utc) + timedelta(days=expiry_days)
+    expires_at = datetime.now(UTC) + timedelta(days=expiry_days)
 
     token = AgentToken(
         agent_id=agent_id,
@@ -114,7 +114,7 @@ async def validate_token(
         .join(Agent, AgentToken.agent_id == Agent.id)
         .where(AgentToken.prefix == prefix)
         .where(AgentToken.revoked_at.is_(None))
-        .where(AgentToken.expires_at > datetime.now(timezone.utc))
+        .where(AgentToken.expires_at > datetime.now(UTC))
     )
     rows = result.all()
 
@@ -135,7 +135,7 @@ async def validate_token(
         await session.execute(
             update(AgentToken)
             .where(AgentToken.id == token_record.id)
-            .values(last_used_at=datetime.now(timezone.utc))
+            .values(last_used_at=datetime.now(UTC))
         )
 
         if required_scope and required_scope not in token_record.scopes:
@@ -172,7 +172,7 @@ async def revoke_token(
         update(AgentToken)
         .where(AgentToken.id == token_id)
         .where(AgentToken.revoked_at.is_(None))
-        .values(revoked_at=datetime.now(timezone.utc))
+        .values(revoked_at=datetime.now(UTC))
     )
     return result.rowcount > 0
 

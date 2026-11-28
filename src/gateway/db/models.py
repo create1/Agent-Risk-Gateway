@@ -1,4 +1,5 @@
 """SQLAlchemy database models."""
+# ruff: noqa: A003
 
 from datetime import datetime
 from decimal import Decimal
@@ -21,7 +22,8 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID as PGUUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -154,7 +156,7 @@ class AgentPolicy(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=text("now()")
     )
-    created_by: Mapped[Optional[str]] = mapped_column(String(255))
+    created_by: Mapped[str | None] = mapped_column(String(255))
 
     agent: Mapped[Agent] = relationship(back_populates="policies")
 
@@ -179,8 +181,8 @@ class AgentToken(Base):
     prefix: Mapped[str] = mapped_column(String(8), nullable=False)
     scopes: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    last_used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     agent: Mapped[Agent] = relationship(back_populates="tokens")
 
@@ -225,18 +227,18 @@ class Order(Base):
     )
     mode: Mapped[AgentMode] = mapped_column(String(10), nullable=False)
     client_order_id: Mapped[str] = mapped_column(String(255), nullable=False)
-    exchange_order_id: Mapped[Optional[str]] = mapped_column(String(255))
+    exchange_order_id: Mapped[str | None] = mapped_column(String(255))
     symbol: Mapped[str] = mapped_column(String(50), nullable=False)
     side: Mapped[OrderSide] = mapped_column(String(10), nullable=False)
     type: Mapped[OrderType] = mapped_column(String(10), nullable=False)
     amount: Mapped[Decimal] = mapped_column(Numeric(38, 18), nullable=False)
-    price: Mapped[Optional[Decimal]] = mapped_column(Numeric(38, 18))
+    price: Mapped[Decimal | None] = mapped_column(Numeric(38, 18))
     notional_usd_est: Mapped[Decimal] = mapped_column(Numeric(38, 18), nullable=False)
     status: Mapped[OrderStatus] = mapped_column(String(20), nullable=False)
     filled_amount: Mapped[Decimal] = mapped_column(
         Numeric(38, 18), nullable=False, default=Decimal("0")
     )
-    avg_fill_price: Mapped[Optional[Decimal]] = mapped_column(Numeric(38, 18))
+    avg_fill_price: Mapped[Decimal | None] = mapped_column(Numeric(38, 18))
     fee_usd: Mapped[Decimal] = mapped_column(
         Numeric(38, 18), nullable=False, default=Decimal("0")
     )
@@ -244,7 +246,7 @@ class Order(Base):
     decision_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("decisions.id"), nullable=False
     )
-    approval_id: Mapped[Optional[UUID]] = mapped_column(
+    approval_id: Mapped[UUID | None] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("approvals.id")
     )
     created_at: Mapped[datetime] = mapped_column(
@@ -293,7 +295,7 @@ class Fill(Base):
     fee: Mapped[Decimal] = mapped_column(Numeric(38, 18), nullable=False)
     fee_currency: Mapped[str] = mapped_column(String(20), nullable=False)
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    exchange_trade_id: Mapped[Optional[str]] = mapped_column(String(255))
+    exchange_trade_id: Mapped[str | None] = mapped_column(String(255))
 
     order: Mapped[Order] = relationship(back_populates="fills")
 
@@ -375,11 +377,11 @@ class Approval(Base):
         DateTime(timezone=True), nullable=False, server_default=text("now()")
     )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    decided_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    decided_by: Mapped[Optional[str]] = mapped_column(String(255))
-    note: Mapped[Optional[str]] = mapped_column(Text)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_by: Mapped[str | None] = mapped_column(String(255))
+    note: Mapped[str | None] = mapped_column(Text)
 
-    order: Mapped[Optional[Order]] = relationship(back_populates="approval")
+    order: Mapped[Order | None] = relationship(back_populates="approval")
 
 
 class KillSwitch(Base):
@@ -391,13 +393,13 @@ class KillSwitch(Base):
         PGUUID(as_uuid=True), primary_key=True, default=uuid4
     )
     scope: Mapped[KillSwitchScope] = mapped_column(String(10), nullable=False)
-    agent_id: Mapped[Optional[UUID]] = mapped_column(
+    agent_id: Mapped[UUID | None] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("agents.id")
     )
     engaged: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    engaged_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    engaged_by: Mapped[Optional[str]] = mapped_column(String(255))
-    reason: Mapped[Optional[str]] = mapped_column(Text)
+    engaged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    engaged_by: Mapped[str | None] = mapped_column(String(255))
+    reason: Mapped[str | None] = mapped_column(Text)
 
     __table_args__ = (
         UniqueConstraint("scope", "agent_id", name="uq_kill_switch_scope"),
@@ -430,7 +432,7 @@ class Decision(Base):
     )
 
     agent: Mapped[Agent] = relationship(back_populates="decisions")
-    order: Mapped[Optional[Order]] = relationship(back_populates="decision")
+    order: Mapped[Order | None] = relationship(back_populates="decision")
 
     __table_args__ = (Index("ix_decisions_created_at", "created_at"),)
 

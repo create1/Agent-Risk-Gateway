@@ -160,7 +160,7 @@ class PricingService:
                 if market:
                     mid = await self.get_mid_price(symbol)
                     return mid
-            except Exception:
+            except Exception:  # noqa: S112
                 continue
 
         raise PriceUnavailableError(f"Cannot determine USD rate for {currency}")

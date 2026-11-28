@@ -16,7 +16,6 @@ from typing import Any
 
 import httpx
 
-
 GATEWAY_URL = os.environ.get("GATEWAY_URL", "http://127.0.0.1:8000")
 AGENT_TOKEN = os.environ.get("AGENT_TOKEN", "")
 

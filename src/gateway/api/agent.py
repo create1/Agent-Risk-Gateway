@@ -1,7 +1,8 @@
 """Agent REST API - mirrors MCP tools."""
+# ruff: noqa: B008
 
 from decimal import Decimal
-from typing import Literal, Optional
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -26,9 +27,9 @@ class PlaceOrderRequest(BaseModel):
     side: Literal["buy", "sell"]
     type: Literal["market", "limit"]
     amount: str
-    price: Optional[str] = None
+    price: str | None = None
     reason: str = Field(min_length=1, max_length=500)
-    client_order_id: Optional[str] = None
+    client_order_id: str | None = None
 
 
 class CancelOrderRequest(BaseModel):
@@ -40,7 +41,7 @@ class CancelOrderRequest(BaseModel):
 class ListOrdersParams(BaseModel):
     """Query parameters for listing orders."""
 
-    status: Optional[str] = None
+    status: str | None = None
     limit: int = Field(default=20, ge=1, le=100)
 
 
@@ -147,7 +148,7 @@ async def get_ticker(symbol: str, token_info: TokenInfo = Depends(get_token_info
             "timestamp": ticker.timestamp.isoformat(),
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=redact(str(e)))
+        raise HTTPException(status_code=400, detail=redact(str(e))) from e
     finally:
         await adapter.close()
 
@@ -166,12 +167,12 @@ async def get_order_book(
         ob = await adapter.fetch_order_book(symbol, min(depth, 50))
         return {
             "symbol": ob.symbol,
-            "bids": [[str(l.price), str(l.amount)] for l in ob.bids],
-            "asks": [[str(l.price), str(l.amount)] for l in ob.asks],
+            "bids": [[str(level.price), str(level.amount)] for level in ob.bids],
+            "asks": [[str(level.price), str(level.amount)] for level in ob.asks],
             "timestamp": ob.timestamp.isoformat(),
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=redact(str(e)))
+        raise HTTPException(status_code=400, detail=redact(str(e))) from e
     finally:
         await adapter.close()
 
@@ -205,7 +206,7 @@ async def get_ohlcv(
             ],
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=redact(str(e)))
+        raise HTTPException(status_code=400, detail=redact(str(e))) from e
     finally:
         await adapter.close()
 
@@ -221,9 +222,9 @@ async def place_order(
 
     from gateway.exchanges.paper import PaperEngine
     from gateway.services.orders import (
+        OrderError,
         OrderRequest,
         OrderService,
-        OrderError,
     )
     from gateway.services.policy_client import get_opa_client
 
@@ -273,11 +274,11 @@ async def place_order(
                         "approval_id": e.details.get("approval_id"),
                         "expires_at": e.details.get("expires_at"),
                     },
-                )
+                ) from e
             raise HTTPException(
                 status_code=400,
                 detail={"code": e.code, "message": e.message, "details": e.details},
-            )
+            ) from e
         finally:
             await adapter.close()
 
@@ -298,8 +299,8 @@ async def cancel_order(
 
         try:
             oid = UUID(order_id)
-        except ValueError:
-            raise HTTPException(status_code=400, detail="Invalid order ID format")
+        except ValueError as err:
+            raise HTTPException(status_code=400, detail="Invalid order ID format") from err
 
         result = await session.execute(select(Order).where(Order.id == oid))
         order = result.scalar_one_or_none()
@@ -328,7 +329,7 @@ async def cancel_order(
 
 @router.delete("/orders")
 async def cancel_all_orders(
-    symbol: Optional[str] = None,
+    symbol: str | None = None,
     token_info: TokenInfo = Depends(get_token_info),
 ):
     """Cancel all open orders."""
@@ -376,8 +377,8 @@ async def get_order(
 
         try:
             oid = UUID(order_id)
-        except ValueError:
-            raise HTTPException(status_code=400, detail="Invalid order ID format")
+        except ValueError as err:
+            raise HTTPException(status_code=400, detail="Invalid order ID format") from err
 
         result = await session.execute(select(Order).where(Order.id == oid))
         order = result.scalar_one_or_none()
@@ -408,7 +409,7 @@ async def get_order(
 
 @router.get("/orders")
 async def list_orders(
-    status: Optional[str] = None,
+    status: str | None = None,
     limit: int = 20,
     token_info: TokenInfo = Depends(get_token_info),
 ):

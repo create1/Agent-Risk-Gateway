@@ -1,4 +1,8 @@
-"""Tests for audit log with hash chain."""
+"""Tests for audit log with hash chain.
+
+NOTE: These tests require PostgreSQL because they use ARRAY types.
+They are skipped when running against SQLite.
+"""
 
 import pytest
 import pytest_asyncio
@@ -7,6 +11,20 @@ from sqlalchemy import text
 from gateway.audit.writer import AuditWriter, write_audit_entry, GENESIS_HASH
 from gateway.audit.verifier import verify_audit_chain
 from gateway.db.models import ActorType, AuditLog
+
+
+def _using_sqlite():
+    try:
+        from gateway.db.session import DATABASE_URL
+        return "sqlite" in DATABASE_URL
+    except Exception:
+        return True
+
+
+pytestmark = pytest.mark.skipif(
+    _using_sqlite(),
+    reason="Audit tests require PostgreSQL (ARRAY type not supported in SQLite)",
+)
 
 
 class TestAuditWriter:

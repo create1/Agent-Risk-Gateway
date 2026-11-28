@@ -4,7 +4,7 @@ import hashlib
 import json
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -88,7 +88,7 @@ class OPAClient:
             PolicyUnavailableError: If OPA is unreachable or returns invalid response
         """
         opa_input = {
-            "now": datetime.now(timezone.utc).isoformat(),
+            "now": datetime.now(UTC).isoformat(),
             "agent": {
                 "id": agent_id,
                 "mode": agent_mode,

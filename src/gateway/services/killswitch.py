@@ -1,14 +1,14 @@
 """Kill switch service."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID
 
 import redis.asyncio as redis
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gateway.db.models import ActorType, KillSwitch, KillSwitchScope
 from gateway.audit.writer import write_audit_entry
+from gateway.db.models import ActorType, KillSwitch, KillSwitchScope
 from gateway.logging import get_logger
 
 logger = get_logger(__name__)
@@ -135,7 +135,7 @@ class KillSwitchService:
         Returns:
             True if engaged successfully
         """
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         scope = KillSwitchScope.AGENT if agent_id else KillSwitchScope.GLOBAL
 
         if agent_id:

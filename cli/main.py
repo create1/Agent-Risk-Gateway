@@ -3,7 +3,6 @@
 import asyncio
 import sys
 from pathlib import Path
-from typing import Optional
 
 import click
 
@@ -26,18 +25,19 @@ def cli() -> None:
               help="Admin password for dashboard access")
 def init(admin_password: str) -> None:
     """Initialize the gateway database and create admin user."""
+    import subprocess
+
     from gateway.db.session import get_engine
-    from gateway.db.models import Base
 
     async def run_init() -> None:
-        engine = get_engine()
+        get_engine()
 
         click.echo("Running database migrations...")
-        import subprocess
-        result = subprocess.run(
+        result = subprocess.run(  # noqa: S607, S603
             ["alembic", "upgrade", "head"],
             capture_output=True,
             text=True,
+            check=False,
         )
         if result.returncode != 0:
             click.echo(f"Migration failed: {result.stderr}", err=True)
@@ -81,7 +81,7 @@ def agent_create(name: str, mode: str) -> None:
             click.echo(f"Created agent: {name}")
             click.echo(f"  ID: {agent.id}")
             click.echo(f"  Mode: {mode}")
-            click.echo(f"  Status: active")
+            click.echo("  Status: active")
             click.echo("")
             click.echo("Next steps:")
             click.echo(f"  1. Apply a policy: gw agent apply config/agents/{name}.yaml")
@@ -96,11 +96,10 @@ def agent_apply(policy_file: str) -> None:
     """Apply a policy to an agent from a YAML file."""
     from sqlalchemy import select
 
-    from gateway.db.models import Agent, AgentPolicy
+    from gateway.audit.writer import write_audit_entry
+    from gateway.db.models import ActorType, Agent, AgentPolicy
     from gateway.db.session import get_session
     from gateway.services.policy_loader import load_policy_from_yaml
-    from gateway.audit.writer import write_audit_entry
-    from gateway.db.models import ActorType
 
     async def run_apply() -> None:
         try:
@@ -173,12 +172,13 @@ def agent_list() -> None:
                 click.echo("No agents found.")
                 return
 
-            click.echo(f"{'Name':<20} {'ID':<36} {'Mode':<8} {'Status':<10} {'Policy':<8}")
-            click.echo("-" * 90)
+            click.echo(f"{'Name':<20} {'ID':<36} {'Mode':<8} {'Status':<10} {'Policy'}")
+            click.echo("-" * 85)
             for agent in agents:
                 mode = agent.mode.value if hasattr(agent.mode, "value") else agent.mode
                 status = agent.status.value if hasattr(agent.status, "value") else agent.status
-                click.echo(f"{agent.name:<20} {str(agent.id):<36} {mode:<8} {status:<10} v{agent.policy_version:<7}")
+                ver = f"v{agent.policy_version}"
+                click.echo(f"{agent.name:<20} {str(agent.id):<36} {mode:<8} {status:<10} {ver}")
 
     asyncio.run(run_list())
 
@@ -199,10 +199,10 @@ def token_issue(agent_name: str, scope: tuple[str, ...], expiry_days: int) -> No
     """Issue a new token for an agent."""
     from sqlalchemy import select
 
-    from gateway.auth.tokens import create_token
-    from gateway.db.models import Agent, ActorType
-    from gateway.db.session import get_session
     from gateway.audit.writer import write_audit_entry
+    from gateway.auth.tokens import create_token
+    from gateway.db.models import ActorType, Agent
+    from gateway.db.session import get_session
 
     async def run_issue() -> None:
         async with get_session() as session:
@@ -262,10 +262,10 @@ def token_revoke(token_prefix: str) -> None:
     """Revoke a token by its prefix."""
     from sqlalchemy import select
 
-    from gateway.db.models import AgentToken, ActorType
-    from gateway.db.session import get_session
-    from gateway.auth.tokens import revoke_token
     from gateway.audit.writer import write_audit_entry
+    from gateway.auth.tokens import revoke_token
+    from gateway.db.models import ActorType, AgentToken
+    from gateway.db.session import get_session
 
     async def run_revoke() -> None:
         async with get_session() as session:
@@ -338,8 +338,8 @@ def audit_verify() -> None:
 @click.option("--format", "output_format", type=click.Choice(["jsonl", "csv"]),
               default="jsonl", help="Output format")
 @click.option("--output", "-o", type=click.Path(), help="Output file (default: stdout)")
-def audit_export(from_seq: Optional[int], to_seq: Optional[int],
-                 output_format: str, output: Optional[str]) -> None:
+def audit_export(from_seq: int | None, to_seq: int | None,
+                 output_format: str, output: str | None) -> None:
     """Export audit log entries."""
     from gateway.audit.export import export_audit_log
     from gateway.db.session import get_session
@@ -369,7 +369,7 @@ def audit_export(from_seq: Optional[int], to_seq: Optional[int],
 @cli.command("kill")
 @click.option("--agent", "agent_name", help="Agent name (omit for global kill)")
 @click.option("--reason", required=True, help="Reason for killing")
-def kill(agent_name: Optional[str], reason: str) -> None:
+def kill(agent_name: str | None, reason: str) -> None:
     """Engage the kill switch."""
     from sqlalchemy import select
 
@@ -403,7 +403,7 @@ def kill(agent_name: Optional[str], reason: str) -> None:
 @cli.command("unkill")
 @click.option("--agent", "agent_name", help="Agent name (omit for global)")
 @click.option("--reason", required=True, help="Reason for releasing")
-def unkill(agent_name: Optional[str], reason: str) -> None:
+def unkill(agent_name: str | None, reason: str) -> None:
     """Release the kill switch."""
     from sqlalchemy import select
 

@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -80,7 +80,7 @@ class AuditWriter:
         await self._acquire_lock()
 
         prev_hash = await self._get_prev_hash()
-        ts = datetime.now(timezone.utc)
+        ts = datetime.now(UTC)
         actor_id_str = str(actor_id)
 
         entry_data = {

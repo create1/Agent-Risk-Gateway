@@ -6,7 +6,7 @@ No other module may call an adapter's create_order method.
 """
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID, uuid4
@@ -28,9 +28,9 @@ from gateway.db.models import (
     DecisionResult,
     ExchangeAccount,
     Order,
+    OrderSide,
     OrderStatus,
     OrderType,
-    OrderSide,
 )
 from gateway.exchanges.adapter import ExchangeAdapter, ExchangeError
 from gateway.logging import get_logger
@@ -38,7 +38,7 @@ from gateway.redaction import redact
 from gateway.services.killswitch import KillSwitchService
 from gateway.services.policy_client import OPAClient, PolicyUnavailableError
 from gateway.services.policy_loader import load_policy_from_dict
-from gateway.services.pricing import PricingService, PriceUnavailableError
+from gateway.services.pricing import PriceUnavailableError, PricingService
 from gateway.services.state import StateService
 from gateway.settings import get_settings
 
@@ -382,7 +382,7 @@ class OrderService:
             approval = Approval(
                 order_id=order.id,
                 status=ApprovalStatus.PENDING,
-                expires_at=datetime.now(timezone.utc)
+                expires_at=datetime.now(UTC)
                 + timedelta(minutes=self._settings.approval_expiry_minutes),
             )
             self._session.add(approval)
@@ -495,7 +495,6 @@ class OrderService:
 
     async def _get_agent_policy(self, agent: Agent) -> "AgentPolicy | None":
         """Get the active policy for an agent."""
-        from gateway.services.policy_loader import AgentPolicy as PolicyModel
 
         result = await self._session.execute(
             select(AgentPolicy)
@@ -515,7 +514,6 @@ class OrderService:
         policy: "AgentPolicy",
     ) -> ExchangeAccount | None:
         """Get the exchange account for the agent."""
-        from gateway.services.policy_loader import AgentPolicy as PolicyModel
 
         result = await self._session.execute(
             select(ExchangeAccount).where(

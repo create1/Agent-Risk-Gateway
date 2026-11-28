@@ -2,21 +2,21 @@
 
 import asyncio
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Literal
 from uuid import uuid4
 
 import ccxt.async_support as ccxt
 
 from gateway.exchanges.adapter import (
+    OHLCV,
     Balance,
     ExchangeAdapter,
     ExchangeError,
     InsufficientFundsError,
     InvalidOrderError,
     MarketInfo,
-    OHLCV,
     OrderBook,
     OrderBookLevel,
     OrderNotFoundError,
@@ -158,7 +158,7 @@ class PaperEngine(ExchangeAdapter):
             bid=Decimal(str(ticker["bid"])) if ticker.get("bid") else Decimal("0"),
             ask=Decimal(str(ticker["ask"])) if ticker.get("ask") else Decimal("0"),
             last=Decimal(str(ticker["last"])) if ticker.get("last") else Decimal("0"),
-            timestamp=datetime.fromtimestamp(ticker["timestamp"] / 1000, tz=timezone.utc) if ticker.get("timestamp") else datetime.now(timezone.utc),
+            timestamp=datetime.fromtimestamp(ticker["timestamp"] / 1000, tz=UTC) if ticker.get("timestamp") else datetime.now(UTC),
         )
 
     async def fetch_order_book(self, symbol: str, limit: int = 50) -> OrderBook:
@@ -171,7 +171,7 @@ class PaperEngine(ExchangeAdapter):
             symbol=symbol,
             bids=[OrderBookLevel(Decimal(str(p)), Decimal(str(a))) for p, a in ob.get("bids", [])],
             asks=[OrderBookLevel(Decimal(str(p)), Decimal(str(a))) for p, a in ob.get("asks", [])],
-            timestamp=datetime.fromtimestamp(ob["timestamp"] / 1000, tz=timezone.utc) if ob.get("timestamp") else datetime.now(timezone.utc),
+            timestamp=datetime.fromtimestamp(ob["timestamp"] / 1000, tz=UTC) if ob.get("timestamp") else datetime.now(UTC),
         )
 
     async def fetch_ohlcv(
@@ -187,7 +187,7 @@ class PaperEngine(ExchangeAdapter):
 
         return [
             OHLCV(
-                timestamp=datetime.fromtimestamp(c[0] / 1000, tz=timezone.utc),
+                timestamp=datetime.fromtimestamp(c[0] / 1000, tz=UTC),
                 open=Decimal(str(c[1])),
                 high=Decimal(str(c[2])),
                 low=Decimal(str(c[3])),
@@ -226,7 +226,7 @@ class PaperEngine(ExchangeAdapter):
 
             order_id = str(uuid4())
             coid = client_order_id or str(uuid4())
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
 
             order = PaperOrder(
                 order_id=order_id,
@@ -287,7 +287,7 @@ class PaperEngine(ExchangeAdapter):
         total_cost = Decimal("0")
         total_filled = Decimal("0")
         trades: list[TradeInfo] = []
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
 
         for level in levels:
             if remaining <= 0:
@@ -481,7 +481,7 @@ class PaperEngine(ExchangeAdapter):
                         price=fill_price,
                         fee=fee,
                         fee_currency=market.quote,
-                        timestamp=datetime.now(timezone.utc),
+                        timestamp=datetime.now(UTC),
                     )
                     order.trades.append(trade)
                     self._trades.append(trade)

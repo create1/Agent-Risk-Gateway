@@ -4,19 +4,17 @@ from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID
 
-from mcp.server import Server
 from mcp.server.fastmcp import FastMCP
-from mcp.types import TextContent, Tool
 from pydantic import BaseModel, Field
 
-from gateway.auth.tokens import TokenInfo, validate_token
+from gateway.auth.tokens import validate_token
 from gateway.db.session import get_session
 from gateway.logging import get_logger
 from gateway.redaction import redact
 from gateway.services.orders import (
+    OrderError,
     OrderRequest,
     OrderService,
-    OrderError,
 )
 from gateway.services.policy_client import get_opa_client
 
@@ -133,6 +131,7 @@ async def get_policy(token: str) -> dict:
             return _error_response("UNAUTHORIZED", "Invalid or expired token")
 
         from sqlalchemy import select
+
         from gateway.db.models import Agent, AgentPolicy
 
         result = await session.execute(
@@ -172,6 +171,7 @@ async def get_balances(token: str) -> dict:
             return _error_response("UNAUTHORIZED", "Invalid or expired token")
 
         from sqlalchemy import select
+
         from gateway.db.models import PaperBalance
 
         if token_info.agent_mode == "paper":
@@ -242,8 +242,8 @@ async def get_order_book(token: str, input: GetOrderBookInput) -> dict:
             ob = await adapter.fetch_order_book(input.symbol, input.depth)
             return _success_response({
                 "symbol": ob.symbol,
-                "bids": [[str(l.price), str(l.amount)] for l in ob.bids],
-                "asks": [[str(l.price), str(l.amount)] for l in ob.asks],
+                "bids": [[str(lvl.price), str(lvl.amount)] for lvl in ob.bids],
+                "asks": [[str(lvl.price), str(lvl.amount)] for lvl in ob.asks],
                 "timestamp": ob.timestamp.isoformat(),
             })
         except Exception as e:
@@ -306,9 +306,10 @@ async def place_order(token: str, input: PlaceOrderInput) -> dict:
         if token_info is None:
             return _error_response("UNAUTHORIZED", "Invalid or expired token")
 
-        from gateway.exchanges.paper import PaperEngine
-        from gateway.db.models import PaperBalance
         from sqlalchemy import select
+
+        from gateway.db.models import PaperBalance
+        from gateway.exchanges.paper import PaperEngine
 
         adapter = PaperEngine("kraken", str(token_info.agent_id))
 
@@ -375,6 +376,7 @@ async def cancel_order(token: str, input: CancelOrderInput) -> dict:
             return _error_response("UNAUTHORIZED", "Invalid or expired token")
 
         from sqlalchemy import select
+
         from gateway.db.models import Order, OrderStatus
 
         try:
@@ -418,7 +420,8 @@ async def cancel_all_orders(token: str, symbol: str | None = None) -> dict:
         if token_info is None:
             return _error_response("UNAUTHORIZED", "Invalid or expired token")
 
-        from sqlalchemy import select, update
+        from sqlalchemy import update
+
         from gateway.db.models import Order, OrderStatus
 
         query = (
@@ -458,6 +461,7 @@ async def get_order(token: str, input: GetOrderInput) -> dict:
             return _error_response("UNAUTHORIZED", "Invalid or expired token")
 
         from sqlalchemy import select
+
         from gateway.db.models import Order
 
         try:
@@ -507,6 +511,7 @@ async def list_orders(token: str, input: ListOrdersInput) -> dict:
             return _error_response("UNAUTHORIZED", "Invalid or expired token")
 
         from sqlalchemy import select
+
         from gateway.db.models import Order
 
         query = (

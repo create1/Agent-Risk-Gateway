@@ -1,11 +1,11 @@
 """Reconciler worker for order status updates."""
 
 import asyncio
-from datetime import date, datetime, timezone
+from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gateway.audit.writer import write_audit_entry

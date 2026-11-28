@@ -3,8 +3,9 @@
 import csv
 import io
 import json
+from collections.abc import AsyncIterator
 from datetime import datetime
-from typing import AsyncIterator, Literal
+from typing import Literal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
