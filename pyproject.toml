@@ -26,6 +26,8 @@ dependencies = [
     "pyyaml>=6.0.0",
     "click>=8.1.0",
     "python-multipart>=0.0.20",
+    "pyjwt[crypto]>=2.8.0",
+    "jinja2>=3.1.0",
 ]
 
 [project.optional-dependencies]
@@ -93,6 +95,7 @@ ignore = [
     "S603",  # subprocess call ok when needed
     "S607",  # partial path ok for alembic
     "UP042",  # str, Enum pattern for JSON serialization
+    "B008",  # FastAPI Depends() in function defaults is the standard pattern
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -123,6 +126,7 @@ source_modules = [
     "gateway.db",
     "gateway.audit",
     "gateway.auth",
+    "gateway.dashboard",
 ]
 forbidden_modules = ["gateway.secrets"]
 

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Agents - Agent Risk Gateway{% endblock %}
+
+{% block content %}
+<h1>Agents</h1>
+
+<div class="card">
+    {% if agents %}
+    <table>
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Mode</th>
+                <th>Status</th>
+                <th>Policy</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for agent in agents %}
+            <tr>
+                <td>
+                    <a href="/dashboard/agents/{{ agent.id }}" style="color: var(--accent);">
+                        {{ agent.name }}
+                    </a>
+                </td>
+                <td><span class="badge badge-{{ agent.mode }}">{{ agent.mode }}</span></td>
+                <td>
+                    {% if agent.killed %}
+                    <span class="badge badge-killed">KILLED</span>
+                    {% else %}
+                    <span class="badge badge-allow">{{ agent.status }}</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if agent.has_policy %}
+                    v{{ agent.policy_version }}
+                    {% else %}
+                    <span class="text-muted">None</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <a href="/dashboard/agents/{{ agent.id }}" class="btn btn-secondary btn-sm">View</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="text-muted">No agents configured. Create one with <code>gw agent create &lt;name&gt;</code></p>
+    {% endif %}
+</div>
+{% endblock %}

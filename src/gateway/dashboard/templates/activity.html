@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}Activity - Agent Risk Gateway{% endblock %}
+
+{% block content %}
+<h1>Activity Feed</h1>
+
+<div class="card mb-4">
+    <form method="get" action="/dashboard/activity" class="flex gap-4">
+        <div class="form-group" style="margin: 0; flex: 1;">
+            <select name="agent" class="input">
+                <option value="">All Agents</option>
+                {% for name in agent_names %}
+                <option value="{{ name }}" {% if current_agent == name %}selected{% endif %}>{{ name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group" style="margin: 0; flex: 1;">
+            <select name="result_filter" class="input">
+                <option value="">All Results</option>
+                <option value="allow" {% if current_result == 'allow' %}selected{% endif %}>Allow</option>
+                <option value="deny" {% if current_result == 'deny' %}selected{% endif %}>Deny</option>
+                <option value="require_approval" {% if current_result == 'require_approval' %}selected{% endif %}>Require Approval</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Filter</button>
+    </form>
+</div>
+
+<div class="card">
+    {% if decisions %}
+    <table>
+        <thead>
+            <tr>
+                <th>Time</th>
+                <th>Agent</th>
+                <th>Result</th>
+                <th>Symbol</th>
+                <th>Side</th>
+                <th>Amount</th>
+                <th>Latency</th>
+                <th>Violations</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for d in decisions %}
+            <tr>
+                <td>{{ d.created_at|format_datetime }}</td>
+                <td>{{ d.agent_name }}</td>
+                <td><span class="badge badge-{{ d.result }}">{{ d.result }}</span></td>
+                <td>{{ d.order_request.symbol }}</td>
+                <td>{{ d.order_request.side }}</td>
+                <td>{{ d.order_request.amount }}</td>
+                <td>{{ d.latency_ms }}ms</td>
+                <td>
+                    {% if d.violations %}
+                    {% for v in d.violations %}
+                    <span class="badge badge-deny">{{ v.code }}</span>
+                    {% endfor %}
+                    {% else %}
+                    -
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="text-muted">No activity recorded</p>
+    {% endif %}
+</div>
+{% endblock %}

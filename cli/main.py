@@ -335,12 +335,18 @@ def audit_verify() -> None:
 @audit.command("export")
 @click.option("--from-seq", type=int, help="Start sequence number")
 @click.option("--to-seq", type=int, help="End sequence number")
+@click.option("--from", "from_date", type=click.DateTime(), help="Start date (ISO format)")
+@click.option("--to", "to_date", type=click.DateTime(), help="End date (ISO format)")
 @click.option("--format", "output_format", type=click.Choice(["jsonl", "csv"]),
               default="jsonl", help="Output format")
 @click.option("--output", "-o", type=click.Path(), help="Output file (default: stdout)")
 def audit_export(from_seq: int | None, to_seq: int | None,
+                 from_date, to_date,
                  output_format: str, output: str | None) -> None:
-    """Export audit log entries."""
+    """Export audit log entries.
+    
+    Can filter by sequence number (--from-seq, --to-seq) or date (--from, --to).
+    """
     from gateway.audit.export import export_audit_log
     from gateway.db.session import get_session
 
@@ -353,6 +359,8 @@ def audit_export(from_seq: int | None, to_seq: int | None,
                     session,
                     from_seq=from_seq,
                     to_seq=to_seq,
+                    from_date=from_date,
+                    to_date=to_date,
                     output_format=output_format,
                 ):
                     f.write(line)
