@@ -1,0 +1,27 @@
+# Research Agent Policy
+# Paper only, for strategy development
+
+agent: research-bot
+mode: paper
+exchange_account: kraken-main
+allocation_usd: "10000"
+
+rules:
+  allowed_symbols: ["BTC/USD", "ETH/USD", "SOL/USD", "AVAX/USD", "LINK/USD"]
+  allowed_sides: ["buy", "sell"]
+  allowed_order_types: ["limit", "market"]
+  max_order_notional_usd: "1000"
+  daily_notional_cap_usd: "10000"
+  daily_realized_loss_cap_usd: "1000"
+  max_open_orders: 20
+  max_orders_per_minute: 30
+  max_position_notional_usd: "5000"
+  max_price_deviation_bps: 500
+  trading_hours_utc: {days: [mon, tue, wed, thu, fri, sat, sun], start: "00:00", end: "23:59"}
+  require_approval_above_usd: "10000"
+  allow_short: true
+
+promotion:
+  min_paper_days: 90
+  min_paper_trades: 1000
+  max_paper_drawdown_pct: 20

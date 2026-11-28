@@ -1,0 +1,17 @@
+---
+description: Agent Risk Gateway build rules
+alwaysApply: true
+---
+
+# Agent Risk Gateway Build Rules
+
+1. Work one phase at a time (section 15). Do not start a phase until the previous phase's gate tests pass.
+2. At the start of each phase, write a short plan listing files you will create, then wait for OK.
+3. Write tests before or alongside code. Policy rules and the kill switch need tests before anything else.
+4. Never call a live exchange in tests. Use the paper engine or recorded fixtures.
+5. Fail closed everywhere: if anything needed to make a decision is missing or unreachable, deny the order.
+6. Never add a withdraw, transfer, or deposit-address tool, endpoint, or code path.
+7. Never log, return, or print secrets. Run the redaction filter on every tool output and log line.
+8. Do not add GPL/AGPL dependencies. Check every new dependency's license.
+9. Verify current versions of every library before pinning; do not rely on memory.
+10. If something in SPEC.md is ambiguous or seems wrong, stop and ask. Items marked [DECISION] are defaults the user can change.

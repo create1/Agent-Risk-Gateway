@@ -1,0 +1,27 @@
+# Approval Heavy Policy
+# Almost everything requires approval
+
+agent: cautious-bot
+mode: paper
+exchange_account: kraken-main
+allocation_usd: "1000"
+
+rules:
+  allowed_symbols: ["BTC/USD", "ETH/USD"]
+  allowed_sides: ["buy", "sell"]
+  allowed_order_types: ["limit"]
+  max_order_notional_usd: "200"
+  daily_notional_cap_usd: "500"
+  daily_realized_loss_cap_usd: "50"
+  max_open_orders: 2
+  max_orders_per_minute: 2
+  max_position_notional_usd: "300"
+  max_price_deviation_bps: 50
+  trading_hours_utc: {days: [mon, tue, wed, thu, fri], start: "09:00", end: "17:00"}
+  require_approval_above_usd: "10"
+  allow_short: false
+
+promotion:
+  min_paper_days: 30
+  min_paper_trades: 100
+  max_paper_drawdown_pct: 3

@@ -1,0 +1,74 @@
+# Agent Risk Gateway Configuration
+# Copy to gateway.yaml and customize for your deployment
+
+# Server settings
+server:
+  host: "127.0.0.1"
+  port: 8000
+  # Set to true only after configuring OAuth (Phase 3)
+  allow_remote: false
+
+# Database
+database:
+  # PostgreSQL connection URL (use asyncpg driver)
+  url: "postgresql+asyncpg://gateway:change_me@localhost:5432/gateway"
+
+# Redis (for rate limiting and kill switch fast path)
+redis:
+  url: "redis://localhost:6379/0"
+
+# OPA Policy Engine
+opa:
+  url: "http://localhost:8181"
+  # Timeout for policy evaluation (milliseconds)
+  timeout_ms: 200
+
+# Secrets provider
+secrets:
+  # Options: openbao, file
+  provider: file
+  # For file provider (development only):
+  file_path: "secrets/secrets.enc"
+  # For openbao provider:
+  # openbao_addr: "http://localhost:8200"
+
+# Paper trading defaults
+paper:
+  # Slippage in basis points (0.05%)
+  slippage_bps: 5
+  # Taker fee in basis points (0.10%)
+  taker_fee_bps: 10
+  # Maker fee in basis points (0.05%)
+  maker_fee_bps: 5
+
+# Rate limiting
+rate_limits:
+  # Maximum orders per minute (gateway-wide)
+  global_orders_per_minute: 60
+
+# Approvals
+approvals:
+  # Minutes until pending approval expires
+  expiry_minutes: 10
+
+# Reconciler
+reconciler:
+  # Interval between reconciliation cycles (seconds)
+  interval_seconds: 2
+
+# Logging
+logging:
+  # Log level: DEBUG, INFO, WARNING, ERROR
+  level: INFO
+  # Output as JSON (true for production)
+  json: true
+
+# Currencies treated as equivalent to USD (1:1)
+usd_equivalents:
+  - USD
+  - USDT
+  - USDC
+  - BUSD
+  - DAI
+  - TUSD
+  - USDP

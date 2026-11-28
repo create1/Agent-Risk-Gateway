@@ -1,0 +1,65 @@
+# Example Agent Policy
+# Copy and customize for your trading agents
+
+agent: example-agent
+mode: paper                      # paper | live
+exchange_account: kraken-main    # Must exist in exchange accounts
+
+# Maximum capital this agent may have deployed
+allocation_usd: "2000"
+
+rules:
+  # Symbols this agent can trade
+  allowed_symbols:
+    - "BTC/USD"
+    - "ETH/USD"
+
+  # Order sides allowed
+  allowed_sides:
+    - "buy"
+    - "sell"
+
+  # Order types allowed
+  allowed_order_types:
+    - "limit"
+    - "market"
+
+  # Maximum notional value per order (USD)
+  max_order_notional_usd: "250"
+
+  # Maximum total notional per day (USD)
+  daily_notional_cap_usd: "2000"
+
+  # Daily realized loss limit (USD) - triggers auto-kill if breached
+  daily_realized_loss_cap_usd: "100"
+
+  # Maximum concurrent open orders
+  max_open_orders: 5
+
+  # Maximum orders per minute (rate limit)
+  max_orders_per_minute: 6
+
+  # Maximum position size per symbol (USD notional)
+  max_position_notional_usd: "1000"
+
+  # Maximum price deviation from mid for limit orders (basis points)
+  # 100 bps = 1%
+  max_price_deviation_bps: 100
+
+  # Trading hours (UTC)
+  trading_hours_utc:
+    days: [mon, tue, wed, thu, fri, sat, sun]
+    start: "00:00"
+    end: "23:59"
+
+  # Orders above this amount require manual approval (USD)
+  require_approval_above_usd: "150"
+
+  # Allow short selling (selling more than position)
+  allow_short: false
+
+# Criteria for paper-to-live promotion (human still clicks promote)
+promotion:
+  min_paper_days: 7
+  min_paper_trades: 20
+  max_paper_drawdown_pct: 10

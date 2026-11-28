@@ -1,0 +1,297 @@
+"""Kill switch service."""
+
+from datetime import datetime, timezone
+from uuid import UUID
+
+import redis.asyncio as redis
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gateway.db.models import ActorType, KillSwitch, KillSwitchScope
+from gateway.audit.writer import write_audit_entry
+from gateway.logging import get_logger
+
+logger = get_logger(__name__)
+
+
+class KillSwitchService:
+    """
+    Service for managing the kill switch.
+
+    Uses Redis for fast reads with Postgres as source of truth.
+    """
+
+    GLOBAL_KEY = "killswitch:global"
+    AGENT_KEY_PREFIX = "killswitch:agent:"
+
+    def __init__(
+        self,
+        session: AsyncSession,
+        redis_client: redis.Redis | None = None,
+    ) -> None:
+        """
+        Initialize kill switch service.
+
+        Args:
+            session: Database session
+            redis_client: Redis client for fast path (optional)
+        """
+        self._session = session
+        self._redis = redis_client
+
+    async def is_engaged(self, agent_id: UUID | None = None) -> tuple[bool, str | None]:
+        """
+        Check if kill switch is engaged.
+
+        Checks global first, then agent-specific if agent_id provided.
+        Uses Redis for fast path, falls back to Postgres.
+
+        Args:
+            agent_id: Optional agent ID to check agent-specific kill switch
+
+        Returns:
+            Tuple of (engaged: bool, reason: str | None)
+        """
+        global_engaged, global_reason = await self._check_global()
+        if global_engaged:
+            return True, global_reason
+
+        if agent_id:
+            agent_engaged, agent_reason = await self._check_agent(agent_id)
+            if agent_engaged:
+                return True, agent_reason
+
+        return False, None
+
+    async def _check_global(self) -> tuple[bool, str | None]:
+        """Check global kill switch."""
+        if self._redis:
+            try:
+                data = await self._redis.hgetall(self.GLOBAL_KEY)
+                if data:
+                    engaged = data.get(b"engaged", b"0").decode() == "1"
+                    reason = data.get(b"reason", b"").decode() or None
+                    return engaged, reason
+            except redis.RedisError as e:
+                logger.warning("redis_killswitch_error", error=str(e))
+
+        return await self._check_global_postgres()
+
+    async def _check_global_postgres(self) -> tuple[bool, str | None]:
+        """Check global kill switch in Postgres."""
+        result = await self._session.execute(
+            select(KillSwitch).where(
+                KillSwitch.scope == KillSwitchScope.GLOBAL.value,
+                KillSwitch.agent_id.is_(None),
+            )
+        )
+        row = result.scalar_one_or_none()
+        if row and row.engaged:
+            return True, row.reason
+        return False, None
+
+    async def _check_agent(self, agent_id: UUID) -> tuple[bool, str | None]:
+        """Check agent-specific kill switch."""
+        if self._redis:
+            try:
+                key = f"{self.AGENT_KEY_PREFIX}{agent_id}"
+                data = await self._redis.hgetall(key)
+                if data:
+                    engaged = data.get(b"engaged", b"0").decode() == "1"
+                    reason = data.get(b"reason", b"").decode() or None
+                    return engaged, reason
+            except redis.RedisError as e:
+                logger.warning("redis_killswitch_agent_error", error=str(e))
+
+        return await self._check_agent_postgres(agent_id)
+
+    async def _check_agent_postgres(self, agent_id: UUID) -> tuple[bool, str | None]:
+        """Check agent kill switch in Postgres."""
+        result = await self._session.execute(
+            select(KillSwitch).where(
+                KillSwitch.scope == KillSwitchScope.AGENT.value,
+                KillSwitch.agent_id == agent_id,
+            )
+        )
+        row = result.scalar_one_or_none()
+        if row and row.engaged:
+            return True, row.reason
+        return False, None
+
+    async def engage(
+        self,
+        agent_id: UUID | None,
+        reason: str,
+        engaged_by: str,
+    ) -> bool:
+        """
+        Engage the kill switch.
+
+        Args:
+            agent_id: Agent ID for agent-specific, None for global
+            reason: Reason for engaging
+            engaged_by: Who engaged it (admin username or 'system')
+
+        Returns:
+            True if engaged successfully
+        """
+        now = datetime.now(timezone.utc)
+        scope = KillSwitchScope.AGENT if agent_id else KillSwitchScope.GLOBAL
+
+        if agent_id:
+            existing = await self._session.execute(
+                select(KillSwitch).where(
+                    KillSwitch.scope == scope.value,
+                    KillSwitch.agent_id == agent_id,
+                )
+            )
+            row = existing.scalar_one_or_none()
+
+            if row:
+                await self._session.execute(
+                    update(KillSwitch)
+                    .where(KillSwitch.id == row.id)
+                    .values(
+                        engaged=True,
+                        engaged_at=now,
+                        engaged_by=engaged_by,
+                        reason=reason,
+                    )
+                )
+            else:
+                new_row = KillSwitch(
+                    scope=scope,
+                    agent_id=agent_id,
+                    engaged=True,
+                    engaged_at=now,
+                    engaged_by=engaged_by,
+                    reason=reason,
+                )
+                self._session.add(new_row)
+        else:
+            await self._session.execute(
+                update(KillSwitch)
+                .where(
+                    KillSwitch.scope == scope.value,
+                    KillSwitch.agent_id.is_(None),
+                )
+                .values(
+                    engaged=True,
+                    engaged_at=now,
+                    engaged_by=engaged_by,
+                    reason=reason,
+                )
+            )
+
+        await self._session.flush()
+
+        if self._redis:
+            try:
+                if agent_id:
+                    key = f"{self.AGENT_KEY_PREFIX}{agent_id}"
+                else:
+                    key = self.GLOBAL_KEY
+                await self._redis.hset(key, mapping={"engaged": "1", "reason": reason})
+            except redis.RedisError as e:
+                logger.warning("redis_killswitch_set_error", error=str(e))
+
+        await write_audit_entry(
+            self._session,
+            ActorType.ADMIN if engaged_by != "system" else ActorType.SYSTEM,
+            engaged_by,
+            "kill_engaged",
+            {
+                "scope": scope.value,
+                "agent_id": str(agent_id) if agent_id else None,
+                "reason": reason,
+            },
+        )
+
+        return True
+
+    async def release(
+        self,
+        agent_id: UUID | None,
+        reason: str,
+        released_by: str,
+    ) -> bool:
+        """
+        Release the kill switch.
+
+        Args:
+            agent_id: Agent ID for agent-specific, None for global
+            reason: Reason for releasing
+            released_by: Who released it (admin username)
+
+        Returns:
+            True if released successfully
+        """
+        scope = KillSwitchScope.AGENT if agent_id else KillSwitchScope.GLOBAL
+
+        if agent_id:
+            await self._session.execute(
+                update(KillSwitch)
+                .where(
+                    KillSwitch.scope == scope.value,
+                    KillSwitch.agent_id == agent_id,
+                )
+                .values(engaged=False)
+            )
+        else:
+            await self._session.execute(
+                update(KillSwitch)
+                .where(
+                    KillSwitch.scope == scope.value,
+                    KillSwitch.agent_id.is_(None),
+                )
+                .values(engaged=False)
+            )
+
+        await self._session.flush()
+
+        if self._redis:
+            try:
+                if agent_id:
+                    key = f"{self.AGENT_KEY_PREFIX}{agent_id}"
+                else:
+                    key = self.GLOBAL_KEY
+                await self._redis.hset(key, mapping={"engaged": "0", "reason": ""})
+            except redis.RedisError as e:
+                logger.warning("redis_killswitch_release_error", error=str(e))
+
+        await write_audit_entry(
+            self._session,
+            ActorType.ADMIN,
+            released_by,
+            "kill_released",
+            {
+                "scope": scope.value,
+                "agent_id": str(agent_id) if agent_id else None,
+                "reason": reason,
+            },
+        )
+
+        return True
+
+    async def check_postgres_authoritative(self, agent_id: UUID | None = None) -> tuple[bool, str | None]:
+        """
+        Check kill switch state directly from Postgres (authoritative).
+
+        Use this for the final check before sending orders (step 10).
+
+        Args:
+            agent_id: Optional agent ID
+
+        Returns:
+            Tuple of (engaged: bool, reason: str | None)
+        """
+        global_engaged, global_reason = await self._check_global_postgres()
+        if global_engaged:
+            return True, global_reason
+
+        if agent_id:
+            agent_engaged, agent_reason = await self._check_agent_postgres(agent_id)
+            if agent_engaged:
+                return True, agent_reason
+
+        return False, None

@@ -1,0 +1,27 @@
+# Weekday Only Policy
+# Traditional market hours, no weekend trading
+
+agent: weekday-bot
+mode: paper
+exchange_account: kraken-main
+allocation_usd: "2000"
+
+rules:
+  allowed_symbols: ["BTC/USD", "ETH/USD", "SOL/USD"]
+  allowed_sides: ["buy", "sell"]
+  allowed_order_types: ["limit", "market"]
+  max_order_notional_usd: "200"
+  daily_notional_cap_usd: "2000"
+  daily_realized_loss_cap_usd: "100"
+  max_open_orders: 5
+  max_orders_per_minute: 5
+  max_position_notional_usd: "1000"
+  max_price_deviation_bps: 100
+  trading_hours_utc: {days: [mon, tue, wed, thu, fri], start: "08:00", end: "20:00"}
+  require_approval_above_usd: "150"
+  allow_short: false
+
+promotion:
+  min_paper_days: 10
+  min_paper_trades: 30
+  max_paper_drawdown_pct: 8
