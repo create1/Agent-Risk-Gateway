@@ -5,5 +5,5 @@ __pycache__/
 .mypy_cache/
 *.egg-info/
 .env
-secrets/
+/secrets/
 opa
