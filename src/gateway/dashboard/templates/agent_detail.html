@@ -103,7 +103,7 @@
                         {{ promotion_criteria.actual_paper_days }} / {{ promotion_criteria.min_paper_days }}
                     </span>
                 </div>
-                {% set days_pct = (promotion_criteria.actual_paper_days / promotion_criteria.min_paper_days * 100)|min(100) %}
+                {% set days_pct = (promotion_criteria.actual_paper_days / promotion_criteria.min_paper_days * 100)|at_most(100) %}
                 <div class="progress-bar">
                     <div class="progress-bar-fill{% if promotion_criteria.paper_days_met %} {% else %} warning{% endif %}" 
                          style="width: {{ days_pct }}%"></div>
@@ -117,7 +117,7 @@
                         {{ promotion_criteria.actual_paper_trades }} / {{ promotion_criteria.min_paper_trades }}
                     </span>
                 </div>
-                {% set trades_pct = (promotion_criteria.actual_paper_trades / promotion_criteria.min_paper_trades * 100)|min(100) %}
+                {% set trades_pct = (promotion_criteria.actual_paper_trades / promotion_criteria.min_paper_trades * 100)|at_most(100) %}
                 <div class="progress-bar">
                     <div class="progress-bar-fill{% if promotion_criteria.paper_trades_met %} {% else %} warning{% endif %}" 
                          style="width: {{ trades_pct }}%"></div>
