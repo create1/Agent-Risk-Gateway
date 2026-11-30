@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agent Risk Gateway</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --bg-secondary: #1a1f26;
+      --text: #e7e9ea;
+      --text-secondary: #8b98a5;
+      --accent: #1d9bf0;
+      --danger: #f4212e;
+      --success: #00ba7c;
+      --warning: #ffd60a;
+      --border: #38444d;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+    }
+    header strong { font-size: 18px; }
+    header p { color: var(--text-secondary); font-size: 13px; }
+    main {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 24px 20px 48px;
+      display: grid;
+      gap: 16px;
+    }
+    .card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    h1 { font-size: 22px; margin-bottom: 6px; }
+    h2 { font-size: 16px; margin-bottom: 10px; }
+    .muted { color: var(--text-secondary); font-size: 14px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .badge {
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .badge-paper { background: #1d3a5f; color: #8ecaff; }
+    .badge-ok { background: #063d2e; color: var(--success); }
+    label { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; }
+    .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+    input, select {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 14px;
+    }
+    button {
+      margin-top: 14px;
+      background: var(--accent);
+      color: white;
+      border: 0;
+      border-radius: 999px;
+      padding: 10px 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .check { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--text); font-size: 14px; }
+    .check input { width: auto; }
+    #result { display: none; }
+    #result.allow { border-color: var(--success); }
+    #result.deny { border-color: var(--danger); }
+    #result.require_approval { border-color: var(--warning); }
+    .decision { font-size: 20px; font-weight: 800; letter-spacing: 0.04em; }
+    .allow .decision { color: var(--success); }
+    .deny .decision { color: var(--danger); }
+    .require_approval .decision { color: var(--warning); }
+    pre {
+      margin-top: 12px;
+      background: #0b0f14;
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+      font-size: 13px;
+      color: #c8d0d8;
+    }
+    ul { margin: 8px 0 0 18px; color: var(--text-secondary); }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Agent Risk Gateway</strong>
+    <p>Sample policy console. No exchange order is sent. Keys stay off this page.</p>
+  </header>
+  <main>
+    <section class="card">
+      <h1>example-agent</h1>
+      <p class="muted">Paper mode. The agent calls the gateway with a token. The gateway checks the policy before any order exists.</p>
+      <div class="row">
+        <span class="badge badge-paper">paper</span>
+        <span class="badge badge-ok">active</span>
+      </div>
+      <ul>
+        <li>Symbols: BTC/USD, ETH/USD</li>
+        <li>Max order $250. Approval required above $150.</li>
+        <li>Shorts are off. Allocation $2,000.</li>
+      </ul>
+    </section>
+
+    <form class="card" id="order-form">
+      <h2>Try an order</h2>
+      <div class="fields">
+        <div>
+          <label for="symbol">Symbol</label>
+          <select id="symbol">
+            <option>BTC/USD</option>
+            <option>ETH/USD</option>
+            <option>SOL/USD</option>
+          </select>
+        </div>
+        <div>
+          <label for="side">Side</label>
+          <select id="side">
+            <option value="buy">buy</option>
+            <option value="sell">sell</option>
+          </select>
+        </div>
+        <div>
+          <label for="amount">Amount</label>
+          <input id="amount" type="number" min="0" step="0.0001" value="0.001">
+        </div>
+        <div>
+          <label for="price">Sample mid price (USD)</label>
+          <input id="price" type="number" min="0" step="0.1" value="59827.9">
+        </div>
+        <div>
+          <label for="position">BTC already held</label>
+          <input id="position" type="number" min="0" step="0.0001" value="0">
+        </div>
+      </div>
+      <label class="check"><input id="killed" type="checkbox"> Kill switch is engaged</label>
+      <button type="submit">Check policy</button>
+    </form>
+
+    <section class="card" id="result" aria-live="polite">
+      <div class="decision" id="decision"></div>
+      <p class="muted" id="summary"></p>
+      <pre id="audit"></pre>
+    </section>
+  </main>
+  <script>
+    const ALLOWED = ["BTC/USD", "ETH/USD"];
+    const MAX_ORDER = 250;
+    const APPROVAL = 150;
+
+    function money(n) {
+      return n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+    }
+
+    document.getElementById("order-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      const symbol = document.getElementById("symbol").value;
+      const side = document.getElementById("side").value;
+      const amount = Number(document.getElementById("amount").value);
+      const price = Number(document.getElementById("price").value);
+      const position = Number(document.getElementById("position").value);
+      const killed = document.getElementById("killed").checked;
+      const notional = amount * price;
+      const violations = [];
+
+      if (killed) violations.push({ code: "kill_switch", detail: "engaged" });
+      if (!ALLOWED.includes(symbol)) violations.push({ code: "symbol_not_allowed", detail: symbol });
+      if (!(amount > 0) || !(price > 0)) violations.push({ code: "invalid_order", detail: "amount and price must be positive" });
+      if (notional > MAX_ORDER) violations.push({ code: "max_order_notional", detail: money(notional) + " > " + money(MAX_ORDER) });
+      if (side === "sell" && symbol === "BTC/USD" && position < amount) {
+        violations.push({ code: "short_not_allowed", detail: "held " + position + ", sell " + amount });
+      }
+
+      let result = "allow";
+      if (violations.length) result = "deny";
+      else if (notional > APPROVAL) result = "require_approval";
+
+      const box = document.getElementById("result");
+      box.className = "card " + result;
+      box.style.display = "block";
+      document.getElementById("decision").textContent = result.replace("_", " ").toUpperCase();
+      const summary = document.getElementById("summary");
+      if (result === "allow") summary.textContent = "Paper fill would proceed. Notional " + money(notional) + " is within the $150 approval line.";
+      else if (result === "require_approval") summary.textContent = "Notional " + money(notional) + " is above $150. A person must approve it. Nothing is sent to an exchange.";
+      else summary.textContent = "Denied before an order exists. Notional " + money(notional) + ".";
+      document.getElementById("audit").textContent = JSON.stringify({
+        agent: "example-agent",
+        mode: "paper",
+        order: { symbol: symbol, side: side, type: "market", amount: amount, notional_usd: Number(notional.toFixed(2)) },
+        result: result,
+        violations: violations
+      }, null, 2);
+    });
+  </script>
+</body>
+</html>

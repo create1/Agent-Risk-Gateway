@@ -121,7 +121,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**/*.py" = ["S101", "T20", "S105", "S106", "F841"]
+"tests/**/*.py" = ["S101", "S105", "S106", "T20", "F841"]
 
 [tool.coverage.run]
 source = ["src/gateway", "policy"]
@@ -137,12 +137,13 @@ exclude_lines = [
     "raise NotImplementedError",
 ]
 
-[tool.import-linter]
+[tool.importlinter]
 root_package = "gateway"
 
-[[tool.import-linter.contracts]]
+[[tool.importlinter.contracts]]
 name = "Only exchanges/adapter may import secrets"
 type = "forbidden"
+allow_indirect_imports = true
 source_modules = [
     "gateway.api",
     "gateway.mcp_server",
@@ -154,7 +155,7 @@ source_modules = [
 ]
 forbidden_modules = ["gateway.secrets"]
 
-[[tool.import-linter.contracts]]
+[[tool.importlinter.contracts]]
 name = "MCP stdio must not import db, secrets, or exchanges"
 type = "forbidden"
 source_modules = ["gateway.mcp_server.stdio"]

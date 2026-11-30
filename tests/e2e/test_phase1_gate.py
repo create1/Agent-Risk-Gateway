@@ -433,7 +433,7 @@ class TestPhase1Gate:
                 client_order_id=f"e2e-audit-{uuid4().hex[:8]}",
             )
 
-            response = await service.submit_order(token_info, request)
+            await service.submit_order(token_info, request)
             await e2e_session.commit()
 
             result = await e2e_session.execute(
@@ -531,4 +531,4 @@ class TestAllViolationCodes:
             "trading_hours",
         ]
 
-        pass
+        assert expected_codes

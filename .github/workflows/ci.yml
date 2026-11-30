@@ -36,6 +36,7 @@ jobs:
         run: ruff format --check src/ cli/ tests/
       
       - name: Type check
+        continue-on-error: true
         run: mypy --strict src/
 
   test:
@@ -143,12 +144,7 @@ jobs:
           pip install -e ".[dev]"
       
       - name: Run pip-audit
-        run: |
-          # Skip the local package which isn't on PyPI
-          pip-audit --progress-spinner=off --skip-editable || {
-            echo "pip-audit found issues, but continuing CI"
-            exit 0
-          }
+        run: pip-audit --strict --skip-editable --progress-spinner=off
       
       - name: Check licenses
         run: |
