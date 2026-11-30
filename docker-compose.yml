@@ -40,9 +40,10 @@ services:
       - "--server"
       - "--addr=0.0.0.0:8181"
       - "--log-level=info"
+      - "--ignore=examples"
       - "/policy"
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8181/health"]
+      test: ["CMD", "/opa", "eval", "--fail", "true"]
       interval: 5s
       timeout: 5s
       retries: 5

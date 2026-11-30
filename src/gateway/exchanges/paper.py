@@ -31,6 +31,13 @@ from gateway.settings import get_settings
 logger = get_logger(__name__)
 
 
+def order_book_level(level: object) -> OrderBookLevel:
+    """Read a book level. Exchanges may append a timestamp after price and amount."""
+    if not isinstance(level, (list, tuple)) or len(level) < 2:
+        raise ExchangeError("Order book level is missing price or amount")
+    return OrderBookLevel(Decimal(str(level[0])), Decimal(str(level[1])))
+
+
 @dataclass
 class PaperOrder:
     """Internal paper order representation."""
@@ -169,8 +176,8 @@ class PaperEngine(ExchangeAdapter):
 
         return OrderBook(
             symbol=symbol,
-            bids=[OrderBookLevel(Decimal(str(level[0])), Decimal(str(level[1]))) for level in ob.get("bids", [])],
-            asks=[OrderBookLevel(Decimal(str(level[0])), Decimal(str(level[1]))) for level in ob.get("asks", [])],
+            bids=[order_book_level(level) for level in ob.get("bids", [])],
+            asks=[order_book_level(level) for level in ob.get("asks", [])],
             timestamp=datetime.fromtimestamp(ob["timestamp"] / 1000, tz=UTC) if ob.get("timestamp") else datetime.now(UTC),
         )
 
