@@ -75,8 +75,18 @@ def format_decimal(d: Decimal | None, places: int = 2) -> str:
     return f"{d:,.{places}f}"
 
 
+def at_most(
+    value: Decimal | int | float, ceiling: int | float | Decimal = 100
+) -> Decimal | int | float:
+    """Cap a scalar. Jinja's min filter iterates its input and cannot cap a Decimal."""
+    if value <= ceiling:
+        return value
+    return ceiling
+
+
 templates.env.filters["format_datetime"] = format_datetime
 templates.env.filters["format_decimal"] = format_decimal
+templates.env.filters["at_most"] = at_most
 
 
 async def get_db() -> AsyncSession:
