@@ -462,6 +462,20 @@
         </div>
     </main>
 
+    <footer style="border-top: 1px solid var(--border); padding: 16px 0; margin-top: 40px;">
+        <div class="container" style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text-secondary);">
+            <span>Agent Risk Gateway v0.1.0</span>
+            <div style="display: flex; gap: 16px;">
+                <a href="{{ feedback_url }}" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: none;">
+                    Report Issue / Feedback
+                </a>
+                <a href="https://github.com/create1/Agent-Risk-Gateway" target="_blank" rel="noopener" style="color: var(--text-secondary); text-decoration: none;">
+                    GitHub
+                </a>
+            </div>
+        </div>
+    </footer>
+
     {% block scripts %}{% endblock %}
 </body>
 </html>

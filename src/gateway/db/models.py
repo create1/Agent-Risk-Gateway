@@ -547,3 +547,36 @@ class Webhook(Base):
     last_status_code: Mapped[int | None] = mapped_column()
 
     __table_args__ = (Index("ix_webhooks_enabled", "enabled"),)
+
+
+class UsageStats(Base):
+    """Anonymous usage statistics (opt-in, counts only).
+    
+    Privacy: This table stores only anonymous counts. No symbols, amounts,
+    prices, agent identifiers, or exchange keys are stored.
+    """
+
+    __tablename__ = "usage_stats"
+
+    id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), primary_key=True, default=uuid4
+    )
+    orders_checked: Mapped[int] = mapped_column(nullable=False, default=0)
+    orders_allowed: Mapped[int] = mapped_column(nullable=False, default=0)
+    orders_denied: Mapped[int] = mapped_column(nullable=False, default=0)
+    orders_pending_approval: Mapped[int] = mapped_column(nullable=False, default=0)
+    denial_counts_by_code: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    policy_unavailable_count: Mapped[int] = mapped_column(nullable=False, default=0)
+    exchange_error_count: Mapped[int] = mapped_column(nullable=False, default=0)
+    approvals_approved: Mapped[int] = mapped_column(nullable=False, default=0)
+    approvals_denied: Mapped[int] = mapped_column(nullable=False, default=0)
+    approvals_expired: Mapped[int] = mapped_column(nullable=False, default=0)
+    kill_switch_engaged_count: Mapped[int] = mapped_column(nullable=False, default=0)
+    period_start: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    period_end: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+
+    __table_args__ = (Index("ix_usage_stats_period", "period_start", "period_end"),)
