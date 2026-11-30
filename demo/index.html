@@ -213,6 +213,15 @@
       <ul class="log" id="study-list"></ul>
     </section>
 
+    <section class="card" id="auto">
+      <h2>Auto paper</h2>
+      <p class="muted">The bot may send 0.001 BTC only when the kept rule made money on the later days after fees. A losing later window disarms it. A manual buy on the desk is unchanged.</p>
+      <p id="auto-summary" class="muted">Checking the kept rule.</p>
+      <div class="row">
+        <button id="run-auto" type="button">Ask the bot to trade</button>
+      </div>
+    </section>
+
     <section class="card">
       <h2>Desk log</h2>
       <ul class="log" id="log"><li class="muted">No orders yet.</li></ul>
@@ -347,6 +356,7 @@
       const line = text.toLowerCase().replace(/,/g, "").trim();
       if (/release|unkill|kill switch off|turn (the )?kill switch off/.test(line)) return { kind: "release" };
       if (/kill switch|stop trading|^stop$|^kill$/.test(line)) return { kind: "kill" };
+      if (/auto|run the bot|trade for me|self improve|make money/.test(line)) return { kind: "auto" };
       const match = line.match(/buy\s+([0-9]*\.?[0-9]+)\s*(btc|bitcoin|eth|ethereum|sol|solana)?/);
       if (!match) return null;
       const amount = Number(match[1]);
@@ -409,7 +419,7 @@
       say("you", text);
       const parsed = parseTalk(text);
       if (!parsed) {
-        say("desk", "Say buy 0.001 BTC, or engage kill switch.");
+        say("desk", "Say buy 0.001 BTC, ask the bot to trade, or engage kill switch.");
         save();
         render();
         return;
@@ -426,6 +436,13 @@
         state.killed = false;
         state.log.unshift("Kill switch released.");
         say("desk", "Kill switch is off. You can buy again.");
+        save();
+        render();
+        return;
+      }
+      if (parsed.kind === "auto") {
+        const summary = runAuto();
+        say("desk", summary);
         save();
         render();
         return;
@@ -499,7 +516,8 @@
       let reds = 0;
       let net = 0;
       let count = 0;
-      candles.forEach(function (c) {
+      let enteredLast = false;
+      candles.forEach(function (c, index) {
         const red = c.close < c.open;
         const green = c.close > c.open;
         reds = red ? reds + 1 : 0;
@@ -512,12 +530,48 @@
           }
         }
         if (open === null) {
-          if ((id === "red-green" || id === "red-next") && red) open = c;
-          else if (id === "two-red" && reds >= 2) open = c;
-          else if (id === "green-next" && green) open = c;
+          let enter = false;
+          if ((id === "red-green" || id === "red-next") && red) enter = true;
+          else if (id === "two-red" && reds >= 2) enter = true;
+          else if (id === "green-next" && green) enter = true;
+          if (enter) {
+            open = c;
+            enteredLast = index === candles.length - 1;
+          }
         }
       });
-      return { count: count, net: net };
+      return { count: count, net: net, enteredLast: enteredLast };
+    }
+
+    let autoDecision = null;
+
+    function describeAuto(keptRule, live) {
+      const later = money(keptRule.test.net);
+      if (!(keptRule.test.net > 0)) {
+        return {
+          armed: false,
+          enter: false,
+          rule: keptRule.name,
+          laterNet: keptRule.test.net,
+          text: "Flat. " + keptRule.name + " finished at " + later + " on the later days after fees. The bot will not send an order."
+        };
+      }
+      if (!live.enteredLast) {
+        return {
+          armed: true,
+          enter: false,
+          rule: keptRule.name,
+          laterNet: keptRule.test.net,
+          text: "Armed on " + keptRule.name + ", which made " + later + " on the later days. The latest day is not an entry, so no order is sent."
+        };
+      }
+      return {
+        armed: true,
+        enter: true,
+        rule: keptRule.name,
+        laterNet: keptRule.test.net,
+        text: "Armed on " + keptRule.name + ", which made " + later + " on the later days. The latest day is an entry."
+      };
     }
 
     function paintStudy(candles) {
@@ -525,6 +579,8 @@
       const list = document.getElementById("study-list");
       if (candles.length < 70) {
         summary.textContent = "Not enough completed days to hold some back.";
+        autoDecision = null;
+        document.getElementById("auto-summary").textContent = "Not enough completed days to arm the bot.";
         return;
       }
       const train = candles.slice(0, 60);
@@ -561,7 +617,43 @@
         item.textContent = mark + " — " + rule.name + " — earlier " + money(rule.train.net) + " (" + rule.train.count + " trades), later " + money(rule.test.net) + " (" + rule.test.count + " trades)";
         list.appendChild(item);
       });
+      const live = runRule(candles, keptRule.id);
+      autoDecision = describeAuto(keptRule, live);
+      document.getElementById("auto-summary").textContent = autoDecision.text;
     }
+
+    function runAuto() {
+      if (!autoDecision) {
+        return "The candle file is not loaded yet.";
+      }
+      if (!autoDecision.armed || !autoDecision.enter) {
+        const result = autoDecision.armed ? "no_entry" : "flat";
+        show("deny", autoDecision.text, {
+          mode: "paper",
+          auto: true,
+          result: result,
+          rule: autoDecision.rule,
+          later_net_usd: Number(autoDecision.laterNet.toFixed(2))
+        });
+        state.log.unshift(autoDecision.armed ? "Auto paper armed, no entry on the latest day." : "Auto paper stayed flat.");
+        save();
+        render();
+        return autoDecision.text;
+      }
+      const summary = placeBuy("BTC/USD", 0.001);
+      state.log.unshift("Auto paper sent the armed entry.");
+      save();
+      render();
+      return summary;
+    }
+
+    document.getElementById("run-auto").addEventListener("click", function () {
+      const summary = runAuto();
+      say("you", "Ask the bot to trade");
+      say("desk", summary);
+      save();
+      render();
+    });
 
     fetch("btc-daily.json")
       .then(function (res) { return res.json(); })
@@ -572,6 +664,7 @@
       .catch(function () {
         document.getElementById("record-summary").textContent = "The daily candle file did not load.";
         document.getElementById("study-summary").textContent = "The daily candle file did not load.";
+        document.getElementById("auto-summary").textContent = "The daily candle file did not load.";
       });
 
     document.getElementById("last-price").textContent = money(PRICE);
