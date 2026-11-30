@@ -1,0 +1,36 @@
+[importlinter]
+root_package = gateway
+root_package_path = src/gateway
+
+[importlinter:contract:1]
+name = Only exchanges/adapter may import secrets
+type = forbidden
+source_modules =
+    gateway.api
+    gateway.mcp_server.server
+    gateway.mcp_server.stdio
+    gateway.services.orders
+    gateway.services.state
+    gateway.services.policy_client
+    gateway.services.policy_loader
+    gateway.services.pricing
+    gateway.services.approvals
+    gateway.services.promotion
+    gateway.services.webhooks
+    gateway.services.usage_stats
+    gateway.db
+    gateway.audit
+    gateway.auth
+    gateway.dashboard
+forbidden_modules = gateway.secrets
+ignore_imports =
+    gateway.services.killswitch -> gateway.exchanges.registry
+
+[importlinter:contract:2]
+name = MCP stdio must not import db, secrets, or exchanges
+type = forbidden
+source_modules = gateway.mcp_server.stdio
+forbidden_modules =
+    gateway.db
+    gateway.secrets
+    gateway.exchanges

@@ -49,8 +49,11 @@ from gateway.services.webhooks import (
     list_webhooks,
     update_webhook,
 )
+from gateway.settings import get_settings
 
 logger = get_logger(__name__)
+
+_settings = get_settings()
 
 router = APIRouter()
 
@@ -72,8 +75,18 @@ def format_decimal(d: Decimal | None, places: int = 2) -> str:
     return f"{d:,.{places}f}"
 
 
+def at_most(
+    value: Decimal | int | float, ceiling: int | float | Decimal = 100
+) -> Decimal | int | float:
+    """Cap a scalar. Jinja's min filter iterates its input and cannot cap a Decimal."""
+    if value <= ceiling:
+        return value
+    return ceiling
+
+
 templates.env.filters["format_datetime"] = format_datetime
 templates.env.filters["format_decimal"] = format_decimal
+templates.env.filters["at_most"] = at_most
 
 
 async def get_db() -> AsyncSession:
@@ -120,11 +133,13 @@ async def login_page(
     has_admin = await admin_user_exists(db)
 
     return templates.TemplateResponse(
+        request,
         "login.html",
         {
             "request": request,
             "is_setup": not has_admin,
             "error": None,
+            "feedback_url": _settings.feedback_url,
         },
     )
 
@@ -147,11 +162,13 @@ async def login_submit(
 
     if admin_user is None:
         return templates.TemplateResponse(
+            request,
             "login.html",
             {
                 "request": request,
                 "is_setup": False,
                 "error": "Invalid username or password",
+                "feedback_url": _settings.feedback_url,
             },
             status_code=401,
         )
@@ -283,6 +300,7 @@ async def overview(
     pending_approvals = result.scalar() or 0
 
     return templates.TemplateResponse(
+        request,
         "overview.html",
         {
             "request": request,
@@ -290,6 +308,7 @@ async def overview(
             "global_kill_engaged": global_kill_engaged,
             "agents": agents_data,
             "pending_approvals": pending_approvals,
+            "feedback_url": _settings.feedback_url,
         },
     )
 
@@ -341,11 +360,13 @@ async def approvals_page(
     approvals = await approval_service.get_pending_approvals()
 
     return templates.TemplateResponse(
+        request,
         "approvals.html",
         {
             "request": request,
             "admin": admin,
             "approvals": approvals,
+            "feedback_url": _settings.feedback_url,
         },
     )
 
@@ -436,11 +457,13 @@ async def agents_page(
         )
 
     return templates.TemplateResponse(
+        request,
         "agents.html",
         {
             "request": request,
             "admin": admin,
             "agents": agents_data,
+            "feedback_url": _settings.feedback_url,
         },
     )
 
@@ -492,6 +515,7 @@ async def agent_detail(
     policy_yaml = yaml.dump(policy.policy_json, default_flow_style=False) if policy else ""
 
     return templates.TemplateResponse(
+        request,
         "agent_detail.html",
         {
             "request": request,
@@ -516,6 +540,7 @@ async def agent_detail(
                 for t in tokens
             ],
             "promotion_criteria": promotion_criteria,
+            "feedback_url": _settings.feedback_url,
         },
     )
 
@@ -647,6 +672,7 @@ async def activity_page(
         )
 
     return templates.TemplateResponse(
+        request,
         "activity.html",
         {
             "request": request,
@@ -655,6 +681,7 @@ async def activity_page(
             "agent_names": agent_names,
             "current_agent": agent,
             "current_result": result_filter,
+            "feedback_url": _settings.feedback_url,
         },
     )
 
@@ -683,6 +710,7 @@ async def audit_page(
     verification = await verify_audit_chain(db)
 
     return templates.TemplateResponse(
+        request,
         "audit.html",
         {
             "request": request,
@@ -707,6 +735,7 @@ async def audit_page(
                 "verified_entries": verification.verified_entries,
                 "error": verification.error_message,
             },
+            "feedback_url": _settings.feedback_url,
         },
     )
 
@@ -724,6 +753,7 @@ async def settings_page(
     webhooks_list = await list_webhooks(db)
 
     return templates.TemplateResponse(
+        request,
         "settings.html",
         {
             "request": request,
@@ -750,6 +780,7 @@ async def settings_page(
                 }
                 for w in webhooks_list
             ],
+            "feedback_url": _settings.feedback_url,
         },
     )
 

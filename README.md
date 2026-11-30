@@ -47,9 +47,24 @@ The agent is **untrusted**. Everything from the agent (MCP tools, REST calls, st
 
 ## Quickstart (Paper Trading)
 
+### Option 1: Automated Install
+
+```bash
+curl -sSL https://raw.githubusercontent.com/create1/Agent-Risk-Gateway/main/install.sh | bash
+```
+
+The install script will:
+- Check prerequisites (Docker, git)
+- Clone the repository
+- Generate secure configuration
+- Start services
+- Initialize the gateway
+
+### Option 2: Manual Setup
+
 ```bash
 # 1. Clone and start services
-git clone https://github.com/<org>/Agent-Risk-Gateway.git
+git clone https://github.com/create1/Agent-Risk-Gateway.git
 cd Agent-Risk-Gateway
 docker compose up -d
 
@@ -97,6 +112,22 @@ Before promoting an agent from paper to live:
 5. **Network Security**:
    - Gateway binds to localhost by default
    - For remote access, enable OAuth and use HTTPS
+
+## Diagnostics
+
+Run `gw doctor` to check system health:
+
+```bash
+gw doctor
+```
+
+This checks:
+- Python and dependency versions
+- Database, Redis, and OPA connectivity
+- Secrets provider configuration
+- Kill switch state
+- Audit log integrity
+- Network binding security
 
 ## Kill Switch Usage
 
@@ -214,6 +245,36 @@ ruff format src/
 # Policy tests
 opa test policy/
 ```
+
+## Usage Statistics (Opt-in)
+
+The gateway can collect anonymous usage statistics to help improve the product. This is **OFF by default** and must be explicitly enabled.
+
+### What is collected (counts only)
+- Orders checked, allowed, denied, pending approval
+- Denial counts by violation code (e.g., "max_order_notional": 5)
+- Policy unavailable and exchange error counts
+- Approval and kill switch usage counts
+
+### What is NOT collected
+- No symbols, prices, or amounts
+- No agent names or identifiers
+- No exchange keys or secrets
+- No IP addresses or user information
+
+### Enable (opt-in)
+
+```bash
+# In .env or environment
+USAGE_STATS_ENABLED=true
+```
+
+## Feedback
+
+Found a bug or have a feature request?
+
+- **GitHub Issues**: https://github.com/create1/Agent-Risk-Gateway/issues
+- **Dashboard**: Click "Report Issue / Feedback" in the footer
 
 ## License
 

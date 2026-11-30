@@ -152,7 +152,6 @@ class TestAdminUserCreation:
 
         exists_after = await admin_user_exists(test_session)
 
-        assert exists_before is False or exists_after is True
         assert exists_after is True
 
 

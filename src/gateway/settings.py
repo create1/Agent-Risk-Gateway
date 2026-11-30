@@ -30,7 +30,10 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
-        extra="forbid",
+        # Compose and .env also set values that are not gateway settings
+        # (for example POSTGRES_PASSWORD). Ignore those so startup does not
+        # fail, and do not bind them onto this model.
+        extra="ignore",
     )
 
     # Database
@@ -158,6 +161,22 @@ class Settings(BaseSettings):
         ge=0,
         le=10,
         description="Number of webhook retry attempts on failure",
+    )
+
+    # Usage Statistics (opt-in, anonymous counts only)
+    usage_stats_enabled: bool = Field(
+        default=False,
+        description=(
+            "Enable anonymous usage statistics (opt-in). "
+            "Collects counts only: orders checked, denials by code. "
+            "No symbols, amounts, or keys are collected."
+        ),
+    )
+
+    # Feedback
+    feedback_url: str = Field(
+        default="https://github.com/create1/Agent-Risk-Gateway/issues",
+        description="URL for user feedback and bug reports",
     )
 
     @field_validator("database_url")

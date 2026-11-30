@@ -453,5 +453,14 @@ def unkill(agent_name: str | None, reason: str) -> None:
     asyncio.run(run_unkill())
 
 
+@cli.command("doctor")
+@click.option("--verbose", "-v", is_flag=True, help="Show detailed output")
+def doctor(verbose: bool) -> None:
+    """Run gateway diagnostics and check system health."""
+    from cli.doctor import doctor_command
+
+    doctor_command(verbose=verbose)
+
+
 if __name__ == "__main__":
     cli()
