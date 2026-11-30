@@ -99,7 +99,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**/*.py" = ["S101", "T20"]
+"tests/**/*.py" = ["S101", "T20", "S105", "S106", "F841"]
 
 [tool.coverage.run]
 source = ["src/gateway", "policy"]
