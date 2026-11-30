@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block title %}{{ account.agent_name }} - Agent Risk Gateway{% endblock %}
+{% block logo_href %}/account{% endblock %}
+
+{% block content %}
+<div class="flex justify-between items-center mb-4">
+    <h1 style="margin: 0;">{{ account.agent_name }}</h1>
+    <form method="post" action="/account/logout">
+        <button type="submit" class="btn btn-secondary btn-sm">Sign out</button>
+    </form>
+</div>
+
+<div class="card mb-4">
+    <h2 class="mb-4">Mode</h2>
+    <div class="flex gap-4 mb-4">
+        <div>
+            <div class="stat-label">Mode</div>
+            <span id="agent-mode" class="badge badge-{{ account.mode }}">{{ account.mode }}</span>
+        </div>
+        <div>
+            <div class="stat-label">Status</div>
+            <span class="badge badge-allow">{{ account.status }}</span>
+        </div>
+        <div>
+            <div class="stat-label">Policy</div>
+            <span>v{{ account.policy_version }}</span>
+        </div>
+        <div>
+            <div class="stat-label">Token</div>
+            <span><code>{{ account.token_prefix }}…</code></span>
+        </div>
+        <div>
+            <div class="stat-label">Expires</div>
+            <span>{{ account.token_expires_at|format_datetime }}</span>
+        </div>
+    </div>
+    <p class="text-muted">
+        Paper trading only. This page shows your agent and does not collect an exchange key.
+        Signing out clears this browser session. It does not revoke the token.
+    </p>
+</div>
+
+<div class="card mb-4">
+    <h2 class="mb-4">Limits</h2>
+    {% if account.policy_available %}
+    {% include "_limits.html" %}
+    {% else %}
+    <p class="text-muted">Policy unavailable. Trading stays closed until a policy is on file.</p>
+    {% endif %}
+</div>
+
+<div class="card mb-4">
+    <h2 class="mb-4">Recent orders</h2>
+    {% if account.orders %}
+    <table>
+        <thead>
+            <tr>
+                <th>Time</th>
+                <th>Symbol</th>
+                <th>Side</th>
+                <th>Status</th>
+                <th>Notional</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for order in account.orders %}
+            <tr id="order-{{ order.id }}">
+                <td>{{ order.created_at|format_datetime }}</td>
+                <td>{{ order.symbol }}</td>
+                <td>{{ order.side }}</td>
+                <td>{{ order.status }}</td>
+                <td>${{ order.notional_usd|format_decimal }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="text-muted">No orders yet</p>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2 class="mb-4">Recent decisions</h2>
+    {% if account.decisions %}
+    <table>
+        <thead>
+            <tr>
+                <th>Time</th>
+                <th>Result</th>
+                <th>Symbol</th>
+                <th>Side</th>
+                <th>Amount</th>
+                <th>Violations</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for decision in account.decisions %}
+            <tr id="decision-{{ decision.id }}">
+                <td>{{ decision.created_at|format_datetime }}</td>
+                <td><span class="badge badge-{{ decision.result }}">{{ decision.result }}</span></td>
+                <td>{{ decision.symbol }}</td>
+                <td>{{ decision.side }}</td>
+                <td>{{ decision.amount }}</td>
+                <td>
+                    {% if decision.violations %}
+                    {{ decision.violations|join(", ") }}
+                    {% else %}
+                    -
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="text-muted">No decisions yet</p>
+    {% endif %}
+</div>
+{% endblock %}

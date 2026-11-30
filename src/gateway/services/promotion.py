@@ -19,6 +19,7 @@ from gateway.db.models import (
     Position,
 )
 from gateway.logging import get_logger
+from gateway.services.free_tier import FREE_TIER_ACTOR
 
 logger = get_logger(__name__)
 
@@ -140,8 +141,19 @@ class PromotionService:
         Promote an agent from paper to live mode.
 
         Returns True if promoted, False if already live.
-        Raises PromotionError if criteria not met.
+        Raises PromotionError if criteria are not met.
+        Free-tier agents stay in paper mode.
         """
+        policy_result = await self._session.execute(
+            select(AgentPolicy)
+            .join(Agent, AgentPolicy.agent_id == Agent.id)
+            .where(Agent.id == agent_id)
+            .where(AgentPolicy.version == Agent.policy_version)
+        )
+        active_policy = policy_result.scalar_one_or_none()
+        if active_policy is not None and active_policy.created_by == FREE_TIER_ACTOR:
+            raise PromotionError("PAPER_ONLY", "Free-tier agents stay in paper mode")
+
         criteria = await self.get_promotion_criteria(agent_id)
 
         if criteria is None:

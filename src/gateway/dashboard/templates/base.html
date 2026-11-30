@@ -435,7 +435,7 @@
     
     <header>
         <div class="container header-content">
-            <a href="/dashboard" class="logo">Agent Risk Gateway</a>
+            <a href="{% block logo_href %}/dashboard{% endblock %}" class="logo">Agent Risk Gateway</a>
             {% if admin is defined and admin %}
             <nav>
                 <a href="/dashboard" class="{% if request.url.path == '/dashboard' or request.url.path == '/dashboard/' %}active{% endif %}">Overview</a>

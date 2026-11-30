@@ -152,6 +152,7 @@ source_modules = [
     "gateway.audit",
     "gateway.auth",
     "gateway.dashboard",
+    "gateway.public",
 ]
 forbidden_modules = ["gateway.secrets"]
 

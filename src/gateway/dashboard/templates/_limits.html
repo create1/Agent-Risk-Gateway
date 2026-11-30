@@ -1,0 +1,54 @@
+<table>
+    <tbody>
+        <tr>
+            <th>Symbols</th>
+            <td>
+                {% if limits.symbols %}
+                {{ limits.symbols|join(", ") }}
+                {% else %}
+                unavailable
+                {% endif %}
+            </td>
+        </tr>
+        <tr>
+            <th>Allocation</th>
+            <td>${{ limits.allocation_usd|format_decimal }}</td>
+        </tr>
+        <tr>
+            <th>Max order</th>
+            <td>${{ limits.max_order_notional_usd|format_decimal }}</td>
+        </tr>
+        <tr>
+            <th>Daily notional cap</th>
+            <td>${{ limits.daily_notional_cap_usd|format_decimal }}</td>
+        </tr>
+        <tr>
+            <th>Daily loss cap</th>
+            <td>${{ limits.daily_realized_loss_cap_usd|format_decimal }}</td>
+        </tr>
+        <tr>
+            <th>Max position</th>
+            <td>${{ limits.max_position_notional_usd|format_decimal }}</td>
+        </tr>
+        <tr>
+            <th>Max open orders</th>
+            <td>{{ limits.max_open_orders if limits.max_open_orders is not none else "unavailable" }}</td>
+        </tr>
+        <tr>
+            <th>Max orders per minute</th>
+            <td>{{ limits.max_orders_per_minute if limits.max_orders_per_minute is not none else "unavailable" }}</td>
+        </tr>
+        <tr>
+            <th>Short selling</th>
+            <td>
+                {% if limits.allow_short is none %}
+                unavailable
+                {% elif limits.allow_short %}
+                yes
+                {% else %}
+                no
+                {% endif %}
+            </td>
+        </tr>
+    </tbody>
+</table>

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Save your token - Agent Risk Gateway{% endblock %}
+{% block logo_href %}/account{% endblock %}
+
+{% block content %}
+<div style="max-width: 640px; margin: 48px auto;">
+    <div class="alert alert-success mb-4">
+        Save this token now. It cannot be shown again.
+    </div>
+
+    <div class="card">
+        <h2 class="mb-4">{{ agent_name }}</h2>
+        <p class="mb-4">
+            <span id="agent-mode" class="badge badge-paper">paper</span>
+            <span class="text-muted">Paper only. This agent cannot be promoted to live trading.</span>
+        </p>
+        <div class="form-group">
+            <label class="label" for="agent-token">Agent token</label>
+            <input id="agent-token" class="input" type="text" readonly value="{{ token }}">
+        </div>
+        <p class="text-muted" style="font-size: 12px;">
+            Prefix {{ token_prefix }}… · expires {{ expires_at|format_datetime }}.
+            The gateway stores only a hash of this token.
+        </p>
+        <p class="mt-4">
+            <a class="btn btn-primary" href="/account">Open your agent</a>
+        </p>
+    </div>
+
+    <div class="card">
+        <h2 class="mb-4">Limits</h2>
+        {% include "_limits.html" %}
+        <p class="text-muted" style="margin-top: 12px; font-size: 12px;">
+            Send the token as <code>Authorization: Bearer</code> on the agent API.
+            This page does not ask for an exchange key.
+        </p>
+    </div>
+</div>
+{% endblock %}

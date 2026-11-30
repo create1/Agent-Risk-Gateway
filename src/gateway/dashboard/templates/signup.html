@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Create a paper agent - Agent Risk Gateway{% endblock %}
+{% block logo_href %}/signup{% endblock %}
+
+{% block content %}
+<div style="max-width: 520px; margin: 48px auto;">
+    <div class="card">
+        <h2>Create a paper agent</h2>
+        <p class="text-muted mb-4">
+            Enter a name. The gateway creates a paper-only agent, applies a small
+            default policy, and shows you one token. There is no charge, no live
+            trading, and no exchange key to enter.
+        </p>
+
+        {% if error %}
+        <div class="alert alert-danger mb-4">{{ error }}</div>
+        {% endif %}
+
+        <form method="post" action="/signup">
+            <div class="form-group">
+                <label class="label" for="name">Agent name</label>
+                <input
+                    type="text"
+                    id="name"
+                    name="name"
+                    class="input"
+                    required
+                    autofocus
+                    minlength="2"
+                    maxlength="32"
+                    pattern="[A-Za-z][A-Za-z0-9-]{1,31}"
+                    autocomplete="off"
+                >
+                <p class="text-muted" style="margin-top: 6px; font-size: 12px;">
+                    2-32 characters. A letter, then letters, numbers, or hyphens.
+                    Stored in lowercase.
+                </p>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%;">Create agent</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2 class="mb-4">Default policy</h2>
+        {% include "_limits.html" %}
+        <p class="text-muted" style="margin-top: 12px; font-size: 12px;">
+            Paper mode only. Already have a token?
+            <a href="/account" style="color: var(--accent);">Open your agent</a>.
+        </p>
+    </div>
+</div>
+{% endblock %}
