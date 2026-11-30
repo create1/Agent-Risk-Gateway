@@ -123,6 +123,7 @@ async def login_page(
     has_admin = await admin_user_exists(db)
 
     return templates.TemplateResponse(
+        request,
         "login.html",
         {
             "request": request,
@@ -151,6 +152,7 @@ async def login_submit(
 
     if admin_user is None:
         return templates.TemplateResponse(
+            request,
             "login.html",
             {
                 "request": request,
@@ -288,6 +290,7 @@ async def overview(
     pending_approvals = result.scalar() or 0
 
     return templates.TemplateResponse(
+        request,
         "overview.html",
         {
             "request": request,
@@ -347,6 +350,7 @@ async def approvals_page(
     approvals = await approval_service.get_pending_approvals()
 
     return templates.TemplateResponse(
+        request,
         "approvals.html",
         {
             "request": request,
@@ -443,6 +447,7 @@ async def agents_page(
         )
 
     return templates.TemplateResponse(
+        request,
         "agents.html",
         {
             "request": request,
@@ -500,6 +505,7 @@ async def agent_detail(
     policy_yaml = yaml.dump(policy.policy_json, default_flow_style=False) if policy else ""
 
     return templates.TemplateResponse(
+        request,
         "agent_detail.html",
         {
             "request": request,
@@ -656,6 +662,7 @@ async def activity_page(
         )
 
     return templates.TemplateResponse(
+        request,
         "activity.html",
         {
             "request": request,
@@ -693,6 +700,7 @@ async def audit_page(
     verification = await verify_audit_chain(db)
 
     return templates.TemplateResponse(
+        request,
         "audit.html",
         {
             "request": request,
@@ -735,6 +743,7 @@ async def settings_page(
     webhooks_list = await list_webhooks(db)
 
     return templates.TemplateResponse(
+        request,
         "settings.html",
         {
             "request": request,

@@ -30,7 +30,10 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
-        extra="forbid",
+        # Compose and .env also set values that are not gateway settings
+        # (for example POSTGRES_PASSWORD). Ignore those so startup does not
+        # fail, and do not bind them onto this model.
+        extra="ignore",
     )
 
     # Database
