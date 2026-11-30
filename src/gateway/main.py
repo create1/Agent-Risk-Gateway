@@ -14,6 +14,7 @@ from gateway.api.agent import router as agent_router
 from gateway.dashboard.routes import router as dashboard_router
 from gateway.db.session import close_db, init_db
 from gateway.logging import configure_logging, get_logger
+from gateway.public.routes import router as public_router
 from gateway.redaction import redact
 from gateway.services.policy_client import close_opa_client
 from gateway.settings import get_settings
@@ -80,6 +81,7 @@ def create_app() -> FastAPI:
         """Health check endpoint."""
         return {"status": "healthy"}
 
+    app.include_router(public_router, tags=["public"])
     app.include_router(agent_router, prefix="/v1/agent", tags=["agent"])
     app.include_router(admin_router, prefix="/v1/admin", tags=["admin"])
     app.include_router(dashboard_router, prefix="/dashboard", tags=["dashboard"])

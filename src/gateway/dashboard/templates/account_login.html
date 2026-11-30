@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Your agent - Agent Risk Gateway{% endblock %}
+{% block logo_href %}/account{% endblock %}
+
+{% block content %}
+<div style="max-width: 480px; margin: 48px auto;">
+    <div class="card">
+        <h2>Your agent</h2>
+        <p class="text-muted mb-4">
+            Paste the token from signup. This page does not use the admin login,
+            and it does not ask for an exchange key.
+        </p>
+
+        {% if error %}
+        <div class="alert alert-danger mb-4">{{ error }}</div>
+        {% endif %}
+
+        <form method="post" action="/account" autocomplete="off">
+            <div class="form-group">
+                <label class="label" for="token">Agent token</label>
+                <input
+                    type="password"
+                    id="token"
+                    name="token"
+                    class="input"
+                    required
+                    autofocus
+                    autocomplete="off"
+                >
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%;">Continue</button>
+        </form>
+        <p class="text-muted mt-4" style="font-size: 14px;">
+            No token yet?
+            <a href="/signup" style="color: var(--accent);">Create a paper agent</a>.
+        </p>
+    </div>
+</div>
+{% endblock %}

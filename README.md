@@ -87,6 +87,17 @@ gw token issue my-bot
 open http://localhost:8000/dashboard
 ```
 
+## Free tier (paper only)
+
+Someone who can open the gateway can create a paper agent without an admin account. There is no billing, no live trading, and nowhere to enter an exchange key.
+
+1. Open [http://localhost:8000/signup](http://localhost:8000/signup).
+2. Enter a name. The gateway creates a paper-mode agent for BTC/USD and ETH/USD with a $25 maximum order and a $100 daily notional cap.
+3. Copy the token on the next page. It is shown once. The gateway stores only a hash, so it cannot be shown again.
+4. Open [http://localhost:8000/account](http://localhost:8000/account) and paste the token. The page shows that agent's mode, limits, and recent orders or decisions. It does not ask for an admin login.
+
+The same token is the Bearer token for the agent API. The gateway still binds to localhost unless remote access is configured. Anyone who can open the signup page can create a paper agent. Repeated signups from one address are throttled.
+
 ## Going Live Checklist
 
 Before promoting an agent from paper to live:
