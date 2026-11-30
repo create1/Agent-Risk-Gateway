@@ -46,7 +46,7 @@
     h1 { font-size: 22px; margin-bottom: 6px; }
     h2 { font-size: 16px; margin-bottom: 10px; }
     .muted { color: var(--text-secondary); font-size: 14px; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
     .badge {
       border-radius: 999px;
       padding: 2px 10px;
@@ -56,6 +56,7 @@
     }
     .badge-paper { background: #1d3a5f; color: #8ecaff; }
     .badge-ok { background: #063d2e; color: var(--success); }
+    .badge-killed { background: #3d1216; color: var(--danger); }
     label { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; }
     .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
     input, select {
@@ -68,7 +69,6 @@
       font-size: 14px;
     }
     button {
-      margin-top: 14px;
       background: var(--accent);
       color: white;
       border: 0;
@@ -77,8 +77,18 @@
       font-weight: 700;
       cursor: pointer;
     }
-    .check { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--text); font-size: 14px; }
-    .check input { width: auto; }
+    button.danger { background: var(--danger); }
+    button.success { background: var(--success); color: #04281c; }
+    button.ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .token {
+      margin-top: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      word-break: break-all;
+      background: #0b0f14;
+      border-radius: 8px;
+      padding: 10px;
+    }
     #result { display: none; }
     #result.allow { border-color: var(--success); }
     #result.deny { border-color: var(--danger); }
@@ -87,7 +97,7 @@
     .allow .decision { color: var(--success); }
     .deny .decision { color: var(--danger); }
     .require_approval .decision { color: var(--warning); }
-    pre {
+    pre, .log {
       margin-top: 12px;
       background: #0b0f14;
       border-radius: 8px;
@@ -96,31 +106,57 @@
       font-size: 13px;
       color: #c8d0d8;
     }
-    ul { margin: 8px 0 0 18px; color: var(--text-secondary); }
+    .log { list-style: none; margin: 0; }
+    .log li { padding: 8px 0; border-bottom: 1px solid var(--border); }
+    .log li:last-child { border-bottom: 0; }
+    ul.rules { margin: 8px 0 0 18px; color: var(--text-secondary); }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
   <header>
     <strong>Agent Risk Gateway</strong>
-    <p>Sample policy console. No exchange order is sent. Keys stay off this page.</p>
+    <p>Paper desk. The agent gets a token. The key stays off this page. No exchange order is sent.</p>
   </header>
   <main>
-    <section class="card">
-      <h1>example-agent</h1>
-      <p class="muted">Paper mode. The agent calls the gateway with a token. The gateway checks the policy before any order exists.</p>
+    <section class="card" id="setup">
+      <h1>Create a paper agent</h1>
+      <p class="muted">This agent can ask to buy. The desk decides whether that buy is allowed.</p>
+      <div class="fields" style="margin-top: 12px;">
+        <div>
+          <label for="agent-name">Agent name</label>
+          <input id="agent-name" value="example-agent" maxlength="40">
+        </div>
+      </div>
+      <div class="row">
+        <button id="create-agent" type="button">Create paper agent</button>
+      </div>
+    </section>
+
+    <section class="card hidden" id="agent-card">
+      <h1 id="agent-title">example-agent</h1>
+      <p class="muted">Copy this token into the agent. It is not an exchange key.</p>
       <div class="row">
         <span class="badge badge-paper">paper</span>
-        <span class="badge badge-ok">active</span>
+        <span class="badge badge-ok" id="status-badge">active</span>
       </div>
-      <ul>
-        <li>Symbols: BTC/USD, ETH/USD</li>
-        <li>Max order $250. Approval required above $150.</li>
-        <li>Shorts are off. Allocation $2,000.</li>
+      <div class="token" id="token"></div>
+      <div class="row">
+        <button class="ghost" id="copy-token" type="button">Copy token</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Policy and price</h2>
+      <p class="muted">BTC/USD and ETH/USD only. Max order $250. A person must approve a buy above $150. Allocation $2,000.</p>
+      <ul class="rules">
+        <li>Last sample price: <strong id="last-price">$59,827.90</strong></li>
+        <li>Shorts are off. The kill switch refuses the next order.</li>
       </ul>
     </section>
 
-    <form class="card" id="order-form">
-      <h2>Try an order</h2>
+    <section class="card">
+      <h2>One paper buy</h2>
       <div class="fields">
         <div>
           <label for="symbol">Symbol</label>
@@ -131,83 +167,181 @@
           </select>
         </div>
         <div>
-          <label for="side">Side</label>
-          <select id="side">
-            <option value="buy">buy</option>
-            <option value="sell">sell</option>
-          </select>
-        </div>
-        <div>
           <label for="amount">Amount</label>
           <input id="amount" type="number" min="0" step="0.0001" value="0.001">
         </div>
-        <div>
-          <label for="price">Sample mid price (USD)</label>
-          <input id="price" type="number" min="0" step="0.1" value="59827.9">
-        </div>
-        <div>
-          <label for="position">BTC already held</label>
-          <input id="position" type="number" min="0" step="0.0001" value="0">
-        </div>
       </div>
-      <label class="check"><input id="killed" type="checkbox"> Kill switch is engaged</label>
-      <button type="submit">Check policy</button>
-    </form>
+      <div class="row">
+        <button id="send-buy" type="button">Send paper buy</button>
+        <button class="danger" id="kill-switch" type="button">Engage kill switch</button>
+      </div>
+    </section>
 
     <section class="card" id="result" aria-live="polite">
       <div class="decision" id="decision"></div>
       <p class="muted" id="summary"></p>
       <pre id="audit"></pre>
     </section>
+
+    <section class="card">
+      <h2>Desk log</h2>
+      <ul class="log" id="log"><li class="muted">No orders yet.</li></ul>
+    </section>
   </main>
   <script>
+    const PRICE = 59827.9;
     const ALLOWED = ["BTC/USD", "ETH/USD"];
     const MAX_ORDER = 250;
     const APPROVAL = 150;
+    const state = load();
+
+    function load() {
+      try {
+        return JSON.parse(sessionStorage.getItem("desk") || "null") || fresh();
+      } catch (err) {
+        return fresh();
+      }
+    }
+
+    function fresh() {
+      return { agent: null, killed: false, log: [] };
+    }
+
+    function save() {
+      sessionStorage.setItem("desk", JSON.stringify(state));
+    }
 
     function money(n) {
       return n.toLocaleString("en-US", { style: "currency", currency: "USD" });
     }
 
-    document.getElementById("order-form").addEventListener("submit", function (event) {
-      event.preventDefault();
-      const symbol = document.getElementById("symbol").value;
-      const side = document.getElementById("side").value;
-      const amount = Number(document.getElementById("amount").value);
-      const price = Number(document.getElementById("price").value);
-      const position = Number(document.getElementById("position").value);
-      const killed = document.getElementById("killed").checked;
-      const notional = amount * price;
-      const violations = [];
+    function token() {
+      const bytes = new Uint8Array(18);
+      crypto.getRandomValues(bytes);
+      return "gw_" + Array.from(bytes, function (b) {
+        return b.toString(16).padStart(2, "0");
+      }).join("");
+    }
 
-      if (killed) violations.push({ code: "kill_switch", detail: "engaged" });
-      if (!ALLOWED.includes(symbol)) violations.push({ code: "symbol_not_allowed", detail: symbol });
-      if (!(amount > 0) || !(price > 0)) violations.push({ code: "invalid_order", detail: "amount and price must be positive" });
-      if (notional > MAX_ORDER) violations.push({ code: "max_order_notional", detail: money(notional) + " > " + money(MAX_ORDER) });
-      if (side === "sell" && symbol === "BTC/USD" && position < amount) {
-        violations.push({ code: "short_not_allowed", detail: "held " + position + ", sell " + amount });
+    function render() {
+      const setup = document.getElementById("setup");
+      const card = document.getElementById("agent-card");
+      if (!state.agent) {
+        setup.classList.remove("hidden");
+        card.classList.add("hidden");
+      } else {
+        setup.classList.add("hidden");
+        card.classList.remove("hidden");
+        document.getElementById("agent-title").textContent = state.agent.name;
+        document.getElementById("token").textContent = state.agent.token;
+        const badge = document.getElementById("status-badge");
+        badge.textContent = state.killed ? "killed" : "active";
+        badge.className = "badge " + (state.killed ? "badge-killed" : "badge-ok");
       }
+      const kill = document.getElementById("kill-switch");
+      kill.textContent = state.killed ? "Release kill switch" : "Engage kill switch";
+      kill.className = state.killed ? "success" : "danger";
+      const log = document.getElementById("log");
+      log.textContent = "";
+      if (!state.log.length) {
+        const empty = document.createElement("li");
+        empty.className = "muted";
+        empty.textContent = "No orders yet.";
+        log.appendChild(empty);
+      } else {
+        state.log.forEach(function (entry) {
+          const item = document.createElement("li");
+          item.textContent = entry;
+          log.appendChild(item);
+        });
+      }
+    }
+
+    function show(result, summary, record) {
+      const box = document.getElementById("result");
+      box.className = "card " + result;
+      box.style.display = "block";
+      const label = result === "require_approval" ? "REQUIRE APPROVAL" : result.toUpperCase();
+      document.getElementById("decision").textContent = label;
+      document.getElementById("summary").textContent = summary;
+      document.getElementById("audit").textContent = JSON.stringify(record, null, 2);
+    }
+
+    document.getElementById("create-agent").addEventListener("click", function () {
+      const name = document.getElementById("agent-name").value.trim() || "example-agent";
+      state.agent = { name: name, token: token() };
+      state.killed = false;
+      state.log.unshift("Created paper agent " + name + ".");
+      save();
+      render();
+    });
+
+    document.getElementById("copy-token").addEventListener("click", function () {
+      if (!state.agent) return;
+      navigator.clipboard.writeText(state.agent.token).then(function () {
+        document.getElementById("copy-token").textContent = "Copied";
+      });
+    });
+
+    document.getElementById("kill-switch").addEventListener("click", function () {
+      state.killed = !state.killed;
+      state.log.unshift(state.killed ? "Kill switch engaged." : "Kill switch released.");
+      save();
+      render();
+    });
+
+    document.getElementById("send-buy").addEventListener("click", function () {
+      if (!state.agent) {
+        show("deny", "Create a paper agent before sending a buy.", {
+          result: "deny",
+          violations: [{ code: "no_agent", detail: "create an agent first" }]
+        });
+        return;
+      }
+      const symbol = document.getElementById("symbol").value;
+      const amount = Number(document.getElementById("amount").value);
+      const notional = amount * PRICE;
+      const violations = [];
+      if (state.killed) violations.push({ code: "kill_switch", detail: "engaged" });
+      if (!ALLOWED.includes(symbol)) violations.push({ code: "symbol_not_allowed", detail: symbol });
+      if (!(amount > 0)) violations.push({ code: "invalid_order", detail: "amount must be positive" });
+      if (notional > MAX_ORDER) violations.push({ code: "max_order_notional", detail: money(notional) });
 
       let result = "allow";
       if (violations.length) result = "deny";
       else if (notional > APPROVAL) result = "require_approval";
 
-      const box = document.getElementById("result");
-      box.className = "card " + result;
-      box.style.display = "block";
-      document.getElementById("decision").textContent = result.replace("_", " ").toUpperCase();
-      const summary = document.getElementById("summary");
-      if (result === "allow") summary.textContent = "Paper fill would proceed. Notional " + money(notional) + " is within the $150 approval line.";
-      else if (result === "require_approval") summary.textContent = "Notional " + money(notional) + " is above $150. A person must approve it. Nothing is sent to an exchange.";
-      else summary.textContent = "Denied before an order exists. Notional " + money(notional) + ".";
-      document.getElementById("audit").textContent = JSON.stringify({
-        agent: "example-agent",
+      const fill = Number((PRICE * 1.0005).toFixed(2));
+      const record = {
+        agent: state.agent.name,
         mode: "paper",
-        order: { symbol: symbol, side: side, type: "market", amount: amount, notional_usd: Number(notional.toFixed(2)) },
+        order: {
+          symbol: symbol,
+          side: "buy",
+          type: "market",
+          amount: amount,
+          notional_usd: Number(notional.toFixed(2))
+        },
         result: result,
         violations: violations
-      }, null, 2);
+      };
+      let summary = "";
+      if (result === "allow") {
+        record.fill = { amount: amount, price: fill, status: "filled" };
+        summary = "Paper fill at " + money(fill) + ". Notional " + money(notional) + " is within the $150 approval line.";
+      } else if (result === "require_approval") {
+        summary = "Notional " + money(notional) + " is above $150. A person must approve it. Nothing was sent to an exchange.";
+      } else {
+        summary = "Denied before an order exists. Notional " + money(notional) + ".";
+      }
+      state.log.unshift(state.agent.name + " buy " + amount + " " + symbol + " → " + result.replace("_", " "));
+      save();
+      render();
+      show(result, summary, record);
     });
+
+    document.getElementById("last-price").textContent = money(PRICE);
+    render();
   </script>
 </body>
 </html>
