@@ -67,7 +67,7 @@ class TestApprovalServiceUnit:
 
         service = ApprovalService(mock_session)
 
-        with pytest.raises(ApprovalError, match="not pending"):
+        with pytest.raises(ApprovalError, match="already approved"):
             await service.approve(uuid4(), "admin")
 
     @pytest.mark.asyncio
@@ -122,5 +122,6 @@ class TestApprovalWorkflow:
 
     def test_approval_error_message(self):
         """Test that ApprovalError carries message."""
-        error = ApprovalError("Test error")
+        error = ApprovalError("test_code", "Test error")
         assert str(error) == "Test error"
+        assert error.code == "test_code"
