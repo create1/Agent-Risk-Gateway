@@ -22,6 +22,7 @@ from gateway.db.models import (
     Agent,
     AgentMode,
     AgentPolicy,
+    AgentStatus,
     Approval,
     ApprovalStatus,
     Decision,
@@ -31,6 +32,7 @@ from gateway.db.models import (
     OrderSide,
     OrderStatus,
     OrderType,
+    enum_value,
 )
 from gateway.exchanges.adapter import ExchangeAdapter, ExchangeError
 from gateway.logging import get_logger
@@ -231,9 +233,10 @@ class OrderService:
             await self._audit_auth_failed(token, "Agent not found")
             raise UnauthorizedError("Agent not found")
 
-        if agent.status.value != "active":
-            await self._audit_auth_failed(token, f"Agent status: {agent.status.value}")
-            raise UnauthorizedError(f"Agent is {agent.status.value}")
+        status = enum_value(agent.status)
+        if status != AgentStatus.ACTIVE:
+            await self._audit_auth_failed(token, f"Agent status: {status}")
+            raise UnauthorizedError(f"Agent is {status}")
 
         self._validate_request(request)
 
