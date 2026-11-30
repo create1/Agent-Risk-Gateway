@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Login - Agent Risk Gateway{% endblock %}
+
+{% block content %}
+<div style="max-width: 400px; margin: 100px auto;">
+    <div class="card">
+        <h2>{% if is_setup %}Setup Admin Account{% else %}Login{% endif %}</h2>
+        
+        {% if error %}
+        <div class="alert alert-danger mb-4">
+            {{ error }}
+        </div>
+        {% endif %}
+        
+        {% if is_setup %}
+        <p class="text-muted mb-4">
+            Create your admin account to access the dashboard.
+        </p>
+        {% endif %}
+        
+        <form method="post" action="/dashboard/login">
+            <div class="form-group">
+                <label class="label" for="username">Username</label>
+                <input type="text" id="username" name="username" class="input" required autofocus>
+            </div>
+            
+            <div class="form-group">
+                <label class="label" for="password">Password</label>
+                <input type="password" id="password" name="password" class="input" required>
+            </div>
+            
+            <button type="submit" class="btn btn-primary" style="width: 100%;">
+                {% if is_setup %}Create Account{% else %}Login{% endif %}
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}Audit Log - Agent Risk Gateway{% endblock %}
+
+{% block content %}
+<h1>Audit Log</h1>
+
+<div class="card mb-4">
+    <div class="flex justify-between items-center">
+        <div>
+            <h2 class="mb-2">Chain Verification</h2>
+            {% if verification.valid %}
+            <span class="badge badge-allow">Verified: {{ verification.verified_entries }} entries</span>
+            {% else %}
+            <span class="badge badge-killed">INVALID: {{ verification.error }}</span>
+            {% endif %}
+        </div>
+        <a href="/v1/admin/audit/export?format=jsonl" class="btn btn-secondary">Export JSONL</a>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <form method="get" action="/dashboard/audit" class="flex gap-4">
+        <div class="form-group" style="margin: 0; flex: 1;">
+            <select name="event_type" class="input">
+                <option value="">All Event Types</option>
+                {% for et in event_types %}
+                <option value="{{ et }}" {% if current_event_type == et %}selected{% endif %}>{{ et }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Filter</button>
+    </form>
+</div>
+
+<div class="card">
+    {% if entries %}
+    <table>
+        <thead>
+            <tr>
+                <th>Seq</th>
+                <th>Time</th>
+                <th>Actor</th>
+                <th>Event</th>
+                <th>Payload</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for e in entries %}
+            <tr>
+                <td>{{ e.seq }}</td>
+                <td>{{ e.ts|format_datetime }}</td>
+                <td>
+                    <span class="badge badge-{{ 'allow' if e.actor_type == 'admin' else 'pending' if e.actor_type == 'system' else 'paper' }}">
+                        {{ e.actor_type }}
+                    </span>
+                    <span class="text-muted">{{ e.actor_id }}</span>
+                </td>
+                <td>{{ e.event_type }}</td>
+                <td style="max-width: 300px;">
+                    <pre style="margin: 0; white-space: pre-wrap; word-break: break-all; font-size: 11px;">{{ e.payload | tojson }}</pre>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="text-muted">No audit entries</p>
+    {% endif %}
+</div>
+{% endblock %}

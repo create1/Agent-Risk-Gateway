@@ -8,12 +8,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN pip install uv
 
-COPY pyproject.toml .
+COPY pyproject.toml README.md ./
+COPY src/ src/
+COPY cli/ cli/
+COPY policy/ policy/
+COPY config/ config/
+
 RUN uv pip install --system -e ".[dev]"
 
 COPY . .
-
-RUN uv pip install --system -e .
 
 EXPOSE 8000
 

@@ -2,12 +2,16 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
+from gateway.api.admin import router as admin_router
 from gateway.api.agent import router as agent_router
+from gateway.dashboard.routes import router as dashboard_router
 from gateway.db.session import close_db, init_db
 from gateway.logging import configure_logging, get_logger
 from gateway.redaction import redact
@@ -77,6 +81,12 @@ def create_app() -> FastAPI:
         return {"status": "healthy"}
 
     app.include_router(agent_router, prefix="/v1/agent", tags=["agent"])
+    app.include_router(admin_router, prefix="/v1/admin", tags=["admin"])
+    app.include_router(dashboard_router, prefix="/dashboard", tags=["dashboard"])
+
+    static_dir = Path(__file__).parent / "dashboard" / "static"
+    if static_dir.exists():
+        app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
     return app
 

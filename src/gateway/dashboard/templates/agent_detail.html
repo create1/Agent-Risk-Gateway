@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+
+{% block title %}{{ agent.name }} - Agent Risk Gateway{% endblock %}
+
+{% block content %}
+<h1>{{ agent.name }}</h1>
+
+<div class="grid" style="grid-template-columns: 2fr 1fr;">
+    <div>
+        <div class="card mb-4">
+            <h2 class="mb-4">Status</h2>
+            <div class="flex gap-4 mb-4">
+                <div>
+                    <div class="stat-label">Mode</div>
+                    <span class="badge badge-{{ agent.mode }}">{{ agent.mode }}</span>
+                </div>
+                <div>
+                    <div class="stat-label">Status</div>
+                    {% if agent.killed %}
+                    <span class="badge badge-killed">KILLED</span>
+                    {% else %}
+                    <span class="badge badge-allow">{{ agent.status }}</span>
+                    {% endif %}
+                </div>
+                <div>
+                    <div class="stat-label">Policy Version</div>
+                    <span>v{{ agent.policy_version }}</span>
+                </div>
+            </div>
+            
+            <div class="flex gap-2">
+                {% if agent.killed %}
+                <button onclick="showUnkillModal()" class="btn btn-success">Release Kill Switch</button>
+                {% else %}
+                <button onclick="showKillModal()" class="btn btn-danger">Engage Kill Switch</button>
+                {% endif %}
+                
+                {% if agent.mode == 'paper' %}
+                {% if promotion_criteria and promotion_criteria.all_criteria_met %}
+                <form method="post" action="/dashboard/agents/{{ agent.id }}/promote" style="display: inline;">
+                    <input type="hidden" name="csrf_token" value="{{ admin.csrf_token }}">
+                    <button type="submit" class="btn btn-primary">Promote to Live</button>
+                </form>
+                {% else %}
+                <button class="btn btn-secondary" disabled title="Criteria not met">Promote to Live</button>
+                {% endif %}
+                {% else %}
+                <form method="post" action="/dashboard/agents/{{ agent.id }}/demote" style="display: inline;">
+                    <input type="hidden" name="csrf_token" value="{{ admin.csrf_token }}">
+                    <button type="submit" class="btn btn-secondary">Demote to Paper</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <h2 class="mb-4">Policy</h2>
+            {% if policy_yaml %}
+            <pre><code>{{ policy_yaml }}</code></pre>
+            {% else %}
+            <p class="text-muted">No policy configured. Apply one with <code>gw agent apply config/agents/{{ agent.name }}.yaml</code></p>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <h2 class="mb-4">Tokens</h2>
+            {% if tokens %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Prefix</th>
+                        <th>Scopes</th>
+                        <th>Expires</th>
+                        <th>Last Used</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for token in tokens %}
+                    <tr>
+                        <td><code>{{ token.prefix }}...</code></td>
+                        <td>{{ token.scopes|join(', ') }}</td>
+                        <td>{{ token.expires_at|format_datetime }}</td>
+                        <td>{{ token.last_used_at|format_datetime }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="text-muted">No active tokens. Issue one with <code>gw token issue {{ agent.name }}</code></p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div>
+        {% if promotion_criteria and agent.mode == 'paper' %}
+        <div class="card">
+            <h2 class="mb-4">Promotion Criteria</h2>
+            
+            <div class="mb-4">
+                <div class="flex justify-between mb-2">
+                    <span>Paper Days</span>
+                    <span class="{% if promotion_criteria.paper_days_met %}text-success{% else %}text-muted{% endif %}">
+                        {{ promotion_criteria.actual_paper_days }} / {{ promotion_criteria.min_paper_days }}
+                    </span>
+                </div>
+                {% set days_pct = (promotion_criteria.actual_paper_days / promotion_criteria.min_paper_days * 100)|min(100) %}
+                <div class="progress-bar">
+                    <div class="progress-bar-fill{% if promotion_criteria.paper_days_met %} {% else %} warning{% endif %}" 
+                         style="width: {{ days_pct }}%"></div>
+                </div>
+            </div>
+            
+            <div class="mb-4">
+                <div class="flex justify-between mb-2">
+                    <span>Paper Trades</span>
+                    <span class="{% if promotion_criteria.paper_trades_met %}text-success{% else %}text-muted{% endif %}">
+                        {{ promotion_criteria.actual_paper_trades }} / {{ promotion_criteria.min_paper_trades }}
+                    </span>
+                </div>
+                {% set trades_pct = (promotion_criteria.actual_paper_trades / promotion_criteria.min_paper_trades * 100)|min(100) %}
+                <div class="progress-bar">
+                    <div class="progress-bar-fill{% if promotion_criteria.paper_trades_met %} {% else %} warning{% endif %}" 
+                         style="width: {{ trades_pct }}%"></div>
+                </div>
+            </div>
+            
+            <div class="mb-4">
+                <div class="flex justify-between mb-2">
+                    <span>Max Drawdown</span>
+                    <span class="{% if promotion_criteria.drawdown_met %}text-success{% else %}text-danger{% endif %}">
+                        {{ promotion_criteria.actual_drawdown_pct }}% / {{ promotion_criteria.max_paper_drawdown_pct }}%
+                    </span>
+                </div>
+            </div>
+            
+            <div class="mb-4">
+                <div class="flex justify-between">
+                    <span>Exchange Account</span>
+                    {% if promotion_criteria.exchange_account_valid %}
+                    <span class="text-success">Valid</span>
+                    {% else %}
+                    <span class="text-danger">Not Valid</span>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <div class="mt-4">
+                {% if promotion_criteria.all_criteria_met %}
+                <div class="alert alert-success">
+                    All criteria met! Ready for promotion.
+                </div>
+                {% else %}
+                <div class="alert alert-danger">
+                    Criteria not met for live trading.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div id="kill-modal" class="modal-overlay">
+    <div class="modal">
+        <h3>Engage Kill Switch for {{ agent.name }}</h3>
+        <p class="text-muted mb-4">This will halt all trading for this agent.</p>
+        <form method="post" action="/dashboard/agents/{{ agent.id }}/kill">
+            <input type="hidden" name="csrf_token" value="{{ admin.csrf_token }}">
+            <div class="form-group">
+                <label class="label" for="kill-reason">Reason</label>
+                <input type="text" id="kill-reason" name="reason" class="input" required>
+            </div>
+            <div class="flex gap-2">
+                <button type="button" onclick="hideKillModal()" class="btn btn-secondary">Cancel</button>
+                <button type="submit" class="btn btn-danger">Engage Kill Switch</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="unkill-modal" class="modal-overlay">
+    <div class="modal">
+        <h3>Release Kill Switch for {{ agent.name }}</h3>
+        <p class="text-muted mb-4">This will allow trading to resume for this agent.</p>
+        <form method="post" action="/dashboard/agents/{{ agent.id }}/unkill">
+            <input type="hidden" name="csrf_token" value="{{ admin.csrf_token }}">
+            <div class="form-group">
+                <label class="label" for="unkill-reason">Reason</label>
+                <input type="text" id="unkill-reason" name="reason" class="input" required>
+            </div>
+            <div class="flex gap-2">
+                <button type="button" onclick="hideUnkillModal()" class="btn btn-secondary">Cancel</button>
+                <button type="submit" class="btn btn-success">Release Kill Switch</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function showKillModal() {
+    document.getElementById('kill-modal').classList.add('active');
+}
+function hideKillModal() {
+    document.getElementById('kill-modal').classList.remove('active');
+}
+function showUnkillModal() {
+    document.getElementById('unkill-modal').classList.add('active');
+}
+function hideUnkillModal() {
+    document.getElementById('unkill-modal').classList.remove('active');
+}
+</script>
+{% endblock %}

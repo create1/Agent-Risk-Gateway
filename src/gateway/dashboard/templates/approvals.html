@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Approvals - Agent Risk Gateway{% endblock %}
+
+{% block content %}
+<h1>Pending Approvals</h1>
+
+<div hx-get="/dashboard/approvals" hx-trigger="every 2s" hx-select=".approvals-table" hx-swap="outerHTML">
+    <div class="approvals-table">
+        {% if approvals %}
+        <div class="card">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Agent</th>
+                        <th>Symbol</th>
+                        <th>Side</th>
+                        <th>Amount</th>
+                        <th>Notional</th>
+                        <th>Reason</th>
+                        <th>Expires</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for approval in approvals %}
+                    <tr>
+                        <td>{{ approval.agent_name }}</td>
+                        <td>{{ approval.symbol }}</td>
+                        <td>
+                            <span class="badge badge-{{ 'allow' if approval.side == 'buy' else 'deny' }}">
+                                {{ approval.side }}
+                            </span>
+                        </td>
+                        <td>{{ approval.amount }}</td>
+                        <td>${{ approval.notional_usd }}</td>
+                        <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis;">
+                            {{ approval.reason }}
+                        </td>
+                        <td>{{ approval.expires_at }}</td>
+                        <td>
+                            <div class="flex gap-2">
+                                <form method="post" action="/dashboard/approvals/{{ approval.approval_id }}/approve" style="display: inline;">
+                                    <input type="hidden" name="csrf_token" value="{{ admin.csrf_token }}">
+                                    <input type="hidden" name="note" value="">
+                                    <button type="submit" class="btn btn-success btn-sm">Approve</button>
+                                </form>
+                                <form method="post" action="/dashboard/approvals/{{ approval.approval_id }}/deny" style="display: inline;">
+                                    <input type="hidden" name="csrf_token" value="{{ admin.csrf_token }}">
+                                    <input type="hidden" name="note" value="">
+                                    <button type="submit" class="btn btn-danger btn-sm">Deny</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="card">
+            <p class="text-muted">No pending approvals</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

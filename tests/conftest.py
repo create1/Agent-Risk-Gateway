@@ -10,7 +10,7 @@ import pytest_asyncio
 from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 
-from gateway.db.models import Base, Agent, AgentMode, AgentStatus, AgentPolicy
+from gateway.db.models import Base, Agent, AgentMode, AgentStatus, AgentPolicy, KillSwitch, KillSwitchScope
 
 
 @pytest.fixture(scope="session")
@@ -47,6 +47,12 @@ async def db_session() -> AsyncGenerator[AsyncSession, None]:
     finally:
         await session.close()
         await engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def test_session(db_session: AsyncSession) -> AsyncSession:
+    """Alias for db_session for cleaner test signatures."""
+    return db_session
 
 
 @pytest_asyncio.fixture

@@ -14,6 +14,6 @@ def test_gw_script_points_at_cli_package():
 def test_compose_opa_image_ignores_example_documents():
     """OPA must use a published tag and skip conflicting example YAML."""
     text = (ROOT / "docker-compose.yml").read_text()
-    assert "image: openpolicyagent/opa:0.70.0" in text
+    assert "image: openpolicyagent/opa:1.23.0" in text
     assert "--ignore=examples" in text
     assert '"/opa", "eval", "--fail", "true"' in text

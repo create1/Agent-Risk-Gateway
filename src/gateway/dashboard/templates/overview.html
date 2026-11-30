@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}Overview - Agent Risk Gateway{% endblock %}
+
+{% block content %}
+<h1>Dashboard Overview</h1>
+
+<div class="card mb-4">
+    <div class="flex justify-between items-center">
+        <div>
+            <h2 class="mb-2">Global Kill Switch</h2>
+            {% if global_kill_engaged %}
+            <span class="badge badge-killed">ENGAGED</span>
+            {% else %}
+            <span class="badge badge-allow">Inactive</span>
+            {% endif %}
+        </div>
+        
+        {% if global_kill_engaged %}
+        <button onclick="showUnkillModal()" class="btn btn-success btn-lg">
+            Release Kill Switch
+        </button>
+        {% else %}
+        <button onclick="showKillModal()" class="btn btn-danger btn-lg">
+            Engage Kill Switch
+        </button>
+        {% endif %}
+    </div>
+</div>
+
+<div class="flex justify-between items-center mb-4">
+    <h2>Agents</h2>
+    {% if pending_approvals > 0 %}
+    <a href="/dashboard/approvals" class="btn btn-warning">
+        {{ pending_approvals }} Pending Approval{{ 's' if pending_approvals != 1 else '' }}
+    </a>
+    {% endif %}
+</div>
+
+<div class="grid">
+    {% for agent in agents %}
+    <div class="card">
+        <div class="flex justify-between items-center mb-4">
+            <div>
+                <a href="/dashboard/agents/{{ agent.id }}" style="color: var(--text); text-decoration: none; font-weight: 600;">
+                    {{ agent.name }}
+                </a>
+                <div class="flex gap-2 mt-2">
+                    <span class="badge badge-{{ agent.mode }}">{{ agent.mode }}</span>
+                    {% if agent.killed %}
+                    <span class="badge badge-killed">KILLED</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="mb-4">
+            <div class="flex justify-between mb-2">
+                <span class="text-muted">Today's Notional</span>
+                <span>${{ agent.today_notional|format_decimal }} / ${{ agent.daily_cap|format_decimal }}</span>
+            </div>
+            {% set pct = (agent.today_notional / agent.daily_cap * 100) if agent.daily_cap > 0 else 0 %}
+            <div class="progress-bar">
+                <div class="progress-bar-fill{% if pct > 90 %} danger{% elif pct > 70 %} warning{% endif %}" 
+                     style="width: {{ pct|min(100) }}%"></div>
+            </div>
+        </div>
+        
+        <div class="flex justify-between text-muted">
+            <span>Open Orders: {{ agent.open_orders }}</span>
+            <span>Allocation: ${{ agent.allocation|format_decimal }}</span>
+        </div>
+    </div>
+    {% else %}
+    <div class="card">
+        <p class="text-muted">No agents configured. Create one with <code>gw agent create</code></p>
+    </div>
+    {% endfor %}
+</div>
+
+<div id="kill-modal" class="modal-overlay">
+    <div class="modal">
+        <h3>Engage Global Kill Switch</h3>
+        <p class="text-muted mb-4">This will immediately halt all trading and cancel open orders.</p>
+        <form method="post" action="/dashboard/kill/global">
+            <input type="hidden" name="csrf_token" value="{{ admin.csrf_token }}">
+            <div class="form-group">
+                <label class="label" for="kill-reason">Reason</label>
+                <input type="text" id="kill-reason" name="reason" class="input" required placeholder="Why are you engaging the kill switch?">
+            </div>
+            <div class="flex gap-2">
+                <button type="button" onclick="hideKillModal()" class="btn btn-secondary">Cancel</button>
+                <button type="submit" class="btn btn-danger">Engage Kill Switch</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="unkill-modal" class="modal-overlay">
+    <div class="modal">
+        <h3>Release Global Kill Switch</h3>
+        <p class="text-muted mb-4">This will allow trading to resume.</p>
+        <form method="post" action="/dashboard/unkill/global">
+            <input type="hidden" name="csrf_token" value="{{ admin.csrf_token }}">
+            <div class="form-group">
+                <label class="label" for="unkill-reason">Reason</label>
+                <input type="text" id="unkill-reason" name="reason" class="input" required placeholder="Why are you releasing the kill switch?">
+            </div>
+            <div class="flex gap-2">
+                <button type="button" onclick="hideUnkillModal()" class="btn btn-secondary">Cancel</button>
+                <button type="submit" class="btn btn-success">Release Kill Switch</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function showKillModal() {
+    document.getElementById('kill-modal').classList.add('active');
+}
+function hideKillModal() {
+    document.getElementById('kill-modal').classList.remove('active');
+}
+function showUnkillModal() {
+    document.getElementById('unkill-modal').classList.add('active');
+}
+function hideUnkillModal() {
+    document.getElementById('unkill-modal').classList.remove('active');
+}
+</script>
+{% endblock %}
