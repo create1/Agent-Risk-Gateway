@@ -66,10 +66,7 @@ async def verify_audit_chain(
 
     while True:
         result = await session.execute(
-            select(AuditLog)
-            .order_by(AuditLog.seq)
-            .offset(offset)
-            .limit(batch_size)
+            select(AuditLog).order_by(AuditLog.seq).offset(offset).limit(batch_size)
         )
         entries = result.scalars().all()
 
@@ -86,7 +83,11 @@ async def verify_audit_chain(
                     error_message=f"prev_hash mismatch at seq {entry.seq}",
                 )
 
-            actor_type = entry.actor_type.value if hasattr(entry.actor_type, "value") else str(entry.actor_type)
+            actor_type = (
+                entry.actor_type.value
+                if hasattr(entry.actor_type, "value")
+                else str(entry.actor_type)
+            )
             entry_data = {
                 "ts": entry.ts.isoformat(),
                 "actor_type": actor_type,

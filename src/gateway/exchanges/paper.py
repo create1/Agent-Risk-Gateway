@@ -82,9 +82,15 @@ class PaperEngine(ExchangeAdapter):
         self._agent_id = agent_id
 
         settings = get_settings()
-        self._slippage_bps = slippage_bps if slippage_bps is not None else settings.paper_slippage_bps
-        self._taker_fee_bps = taker_fee_bps if taker_fee_bps is not None else settings.paper_taker_fee_bps
-        self._maker_fee_bps = maker_fee_bps if maker_fee_bps is not None else settings.paper_maker_fee_bps
+        self._slippage_bps = (
+            slippage_bps if slippage_bps is not None else settings.paper_slippage_bps
+        )
+        self._taker_fee_bps = (
+            taker_fee_bps if taker_fee_bps is not None else settings.paper_taker_fee_bps
+        )
+        self._maker_fee_bps = (
+            maker_fee_bps if maker_fee_bps is not None else settings.paper_maker_fee_bps
+        )
 
         self._balances: dict[str, Balance] = {}
         if initial_balances:
@@ -113,9 +119,11 @@ class PaperEngine(ExchangeAdapter):
             exchange_class = getattr(ccxt, self._exchange_id, None)
             if exchange_class is None:
                 raise ExchangeError(f"Unknown exchange: {self._exchange_id}")
-            self._market_data_client = exchange_class({
-                "enableRateLimit": True,
-            })
+            self._market_data_client = exchange_class(
+                {
+                    "enableRateLimit": True,
+                }
+            )
         return self._market_data_client
 
     async def load_markets(self) -> dict[str, MarketInfo]:
@@ -137,8 +145,12 @@ class PaperEngine(ExchangeAdapter):
                     precision_amount=precision.get("amount", 8),
                     precision_price=precision.get("price", 8),
                     min_amount=Decimal(str(amount_limits.get("min", 0) or 0)),
-                    max_amount=Decimal(str(amount_limits.get("max", 0))) if amount_limits.get("max") else None,
-                    min_notional=Decimal(str(cost_limits.get("min", 0) or 0)) if cost_limits.get("min") else None,
+                    max_amount=Decimal(str(amount_limits.get("max", 0)))
+                    if amount_limits.get("max")
+                    else None,
+                    min_notional=Decimal(str(cost_limits.get("min", 0) or 0))
+                    if cost_limits.get("min")
+                    else None,
                 )
 
         return self._markets
@@ -158,7 +170,9 @@ class PaperEngine(ExchangeAdapter):
             bid=Decimal(str(ticker["bid"])) if ticker.get("bid") else Decimal("0"),
             ask=Decimal(str(ticker["ask"])) if ticker.get("ask") else Decimal("0"),
             last=Decimal(str(ticker["last"])) if ticker.get("last") else Decimal("0"),
-            timestamp=datetime.fromtimestamp(ticker["timestamp"] / 1000, tz=UTC) if ticker.get("timestamp") else datetime.now(UTC),
+            timestamp=datetime.fromtimestamp(ticker["timestamp"] / 1000, tz=UTC)
+            if ticker.get("timestamp")
+            else datetime.now(UTC),
         )
 
     async def fetch_order_book(self, symbol: str, limit: int = 50) -> OrderBook:
@@ -169,9 +183,17 @@ class PaperEngine(ExchangeAdapter):
 
         return OrderBook(
             symbol=symbol,
-            bids=[OrderBookLevel(Decimal(str(level[0])), Decimal(str(level[1]))) for level in ob.get("bids", [])],
-            asks=[OrderBookLevel(Decimal(str(level[0])), Decimal(str(level[1]))) for level in ob.get("asks", [])],
-            timestamp=datetime.fromtimestamp(ob["timestamp"] / 1000, tz=UTC) if ob.get("timestamp") else datetime.now(UTC),
+            bids=[
+                OrderBookLevel(Decimal(str(level[0])), Decimal(str(level[1])))
+                for level in ob.get("bids", [])
+            ],
+            asks=[
+                OrderBookLevel(Decimal(str(level[0])), Decimal(str(level[1])))
+                for level in ob.get("asks", [])
+            ],
+            timestamp=datetime.fromtimestamp(ob["timestamp"] / 1000, tz=UTC)
+            if ob.get("timestamp")
+            else datetime.now(UTC),
         )
 
     async def fetch_ohlcv(
@@ -498,7 +520,9 @@ class PaperEngine(ExchangeAdapter):
                     old_avg = order.avg_fill_price or Decimal("0")
                     order.filled_amount += remaining
                     if old_filled > 0:
-                        order.avg_fill_price = (old_avg * old_filled + fill_price * remaining) / order.filled_amount
+                        order.avg_fill_price = (
+                            old_avg * old_filled + fill_price * remaining
+                        ) / order.filled_amount
                     else:
                         order.avg_fill_price = fill_price
                     order.fee += fee

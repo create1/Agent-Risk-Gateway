@@ -1,6 +1,5 @@
 """Kill switch service."""
 
-import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
@@ -296,11 +295,13 @@ class KillSwitchService:
             Tuple of (canceled_count, failed_count)
         """
         query = select(Order).where(
-            Order.status.in_([
-                OrderStatus.SUBMITTED.value,
-                OrderStatus.OPEN.value,
-                OrderStatus.PARTIALLY_FILLED.value,
-            ])
+            Order.status.in_(
+                [
+                    OrderStatus.SUBMITTED.value,
+                    OrderStatus.OPEN.value,
+                    OrderStatus.PARTIALLY_FILLED.value,
+                ]
+            )
         )
 
         if agent_id:
@@ -353,9 +354,7 @@ class KillSwitchService:
         try:
             registry = get_registry()
 
-            result = await self._session.execute(
-                select(Agent).where(Agent.id == order.agent_id)
-            )
+            result = await self._session.execute(select(Agent).where(Agent.id == order.agent_id))
             agent = result.scalar_one_or_none()
             if agent is None:
                 return False
@@ -365,9 +364,7 @@ class KillSwitchService:
 
             if success:
                 await self._session.execute(
-                    update(Order)
-                    .where(Order.id == order.id)
-                    .values(status=OrderStatus.CANCELED)
+                    update(Order).where(Order.id == order.id).values(status=OrderStatus.CANCELED)
                 )
 
             return success
@@ -464,7 +461,9 @@ class KillSwitchService:
 
         return True
 
-    async def check_postgres_authoritative(self, agent_id: UUID | None = None) -> tuple[bool, str | None]:
+    async def check_postgres_authoritative(
+        self, agent_id: UUID | None = None
+    ) -> tuple[bool, str | None]:
         """
         Check kill switch state directly from Postgres (authoritative).
 

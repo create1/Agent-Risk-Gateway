@@ -86,9 +86,7 @@ async def get_policy(token_info: TokenInfo = Depends(get_token_info)):
 
         from gateway.db.models import Agent, AgentPolicy
 
-        result = await session.execute(
-            select(Agent).where(Agent.id == token_info.agent_id)
-        )
+        result = await session.execute(select(Agent).where(Agent.id == token_info.agent_id))
         agent = result.scalar_one_or_none()
         if agent is None:
             raise HTTPException(status_code=404, detail="Agent not found")
@@ -124,9 +122,7 @@ async def get_balances(token_info: TokenInfo = Depends(get_token_info)):
             balances = result.scalars().all()
             return {
                 "mode": "paper",
-                "balances": [
-                    {"currency": b.currency, "amount": str(b.amount)} for b in balances
-                ],
+                "balances": [{"currency": b.currency, "amount": str(b.amount)} for b in balances],
             }
 
         return {"mode": "live", "balances": []}
@@ -345,11 +341,13 @@ async def cancel_all_orders(
             update(Order)
             .where(Order.agent_id == token_info.agent_id)
             .where(
-                Order.status.in_([
-                    OrderStatus.OPEN.value,
-                    OrderStatus.PARTIALLY_FILLED.value,
-                    OrderStatus.SUBMITTED.value,
-                ])
+                Order.status.in_(
+                    [
+                        OrderStatus.OPEN.value,
+                        OrderStatus.PARTIALLY_FILLED.value,
+                        OrderStatus.SUBMITTED.value,
+                    ]
+                )
             )
         )
 

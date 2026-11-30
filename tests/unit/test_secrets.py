@@ -1,14 +1,11 @@
 """Tests for secrets providers."""
 
-import json
 import os
-import tempfile
 from pathlib import Path
 
 import pytest
 
 from gateway.secrets.providers import (
-    ExchangeCredentials,
     FileSecretsProvider,
     SecretsError,
 )

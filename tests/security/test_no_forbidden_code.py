@@ -1,11 +1,9 @@
 """Security tests for forbidden code patterns."""
 
 import ast
-import os
 from pathlib import Path
 
 import pytest
-
 
 SRC_DIR = Path(__file__).parent.parent.parent / "src"
 
@@ -30,6 +28,7 @@ class TestNoForbiddenPatterns:
         ]
 
         import re
+
         violations = []
 
         for py_file in get_python_files(SRC_DIR):
@@ -39,9 +38,7 @@ class TestNoForbiddenPatterns:
                     violations.append(f"{py_file}: matches '{pattern}'")
 
         if violations:
-            pytest.fail(
-                f"Forbidden patterns found:\n" + "\n".join(violations)
-            )
+            pytest.fail("Forbidden patterns found:\n" + "\n".join(violations))
 
     def test_create_order_only_in_orders_service(self):
         """create_order should only be called in services/orders.py."""
@@ -65,9 +62,7 @@ class TestNoForbiddenPatterns:
                 violations.append(f"{py_file}: calls create_order()")
 
         if violations:
-            pytest.fail(
-                f"create_order() called outside allowed modules:\n" + "\n".join(violations)
-            )
+            pytest.fail("create_order() called outside allowed modules:\n" + "\n".join(violations))
 
     def test_no_print_statements(self):
         """No print statements in production code."""
@@ -84,9 +79,7 @@ class TestNoForbiddenPatterns:
                 pass
 
         if violations:
-            pytest.fail(
-                f"print() statements found:\n" + "\n".join(violations)
-            )
+            pytest.fail("print() statements found:\n" + "\n".join(violations))
 
     def test_no_bare_except(self):
         """No bare except clauses."""
@@ -103,9 +96,7 @@ class TestNoForbiddenPatterns:
                 pass
 
         if violations:
-            pytest.fail(
-                f"Bare except clauses found:\n" + "\n".join(violations)
-            )
+            pytest.fail("Bare except clauses found:\n" + "\n".join(violations))
 
 
 class TestStdioImportSafety:
@@ -134,6 +125,4 @@ class TestStdioImportSafety:
                 violations.append(imp)
 
         if violations:
-            pytest.fail(
-                f"stdio.py imports forbidden modules:\n" + "\n".join(violations)
-            )
+            pytest.fail("stdio.py imports forbidden modules:\n" + "\n".join(violations))

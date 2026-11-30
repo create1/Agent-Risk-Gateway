@@ -87,11 +87,13 @@ class Reconciler:
         """Get all open orders."""
         result = await session.execute(
             select(Order).where(
-                Order.status.in_([
-                    OrderStatus.SUBMITTED.value,
-                    OrderStatus.OPEN.value,
-                    OrderStatus.PARTIALLY_FILLED.value,
-                ])
+                Order.status.in_(
+                    [
+                        OrderStatus.SUBMITTED.value,
+                        OrderStatus.OPEN.value,
+                        OrderStatus.PARTIALLY_FILLED.value,
+                    ]
+                )
             )
         )
         return list(result.scalars().all())

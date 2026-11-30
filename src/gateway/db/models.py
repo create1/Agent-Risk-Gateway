@@ -113,9 +113,7 @@ class Agent(Base):
 
     __tablename__ = "agents"
 
-    id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, default=uuid4
-    )
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
     name: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     mode: Mapped[AgentMode] = mapped_column(String(10), nullable=False, default=AgentMode.PAPER)
     status: Mapped[AgentStatus] = mapped_column(
@@ -145,9 +143,7 @@ class AgentPolicy(Base):
 
     __tablename__ = "agent_policies"
 
-    id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, default=uuid4
-    )
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
     agent_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("agents.id"), nullable=False
     )
@@ -171,9 +167,7 @@ class AgentToken(Base):
 
     __tablename__ = "agent_tokens"
 
-    id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, default=uuid4
-    )
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
     agent_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("agents.id"), nullable=False
     )
@@ -194,9 +188,7 @@ class ExchangeAccount(Base):
 
     __tablename__ = "exchange_accounts"
 
-    id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, default=uuid4
-    )
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
     name: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     exchange_id: Mapped[str] = mapped_column(String(50), nullable=False)
     secret_ref: Mapped[str] = mapped_column(String(500), nullable=False)
@@ -216,9 +208,7 @@ class Order(Base):
 
     __tablename__ = "orders"
 
-    id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, default=uuid4
-    )
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
     agent_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("agents.id"), nullable=False
     )
@@ -239,9 +229,7 @@ class Order(Base):
         Numeric(38, 18), nullable=False, default=Decimal("0")
     )
     avg_fill_price: Mapped[Decimal | None] = mapped_column(Numeric(38, 18))
-    fee_usd: Mapped[Decimal] = mapped_column(
-        Numeric(38, 18), nullable=False, default=Decimal("0")
-    )
+    fee_usd: Mapped[Decimal] = mapped_column(Numeric(38, 18), nullable=False, default=Decimal("0"))
     reason: Mapped[str] = mapped_column(Text, nullable=False)
     decision_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("decisions.id"), nullable=False
@@ -270,9 +258,7 @@ class Order(Base):
         Index("ix_orders_agent_status", "agent_id", "status"),
         Index("ix_orders_created_at", "created_at"),
         CheckConstraint("amount > 0", name="ck_orders_positive_amount"),
-        CheckConstraint(
-            "price IS NULL OR price > 0", name="ck_orders_positive_price"
-        ),
+        CheckConstraint("price IS NULL OR price > 0", name="ck_orders_positive_price"),
         CheckConstraint("notional_usd_est >= 0", name="ck_orders_nonneg_notional"),
         CheckConstraint("filled_amount >= 0", name="ck_orders_nonneg_filled"),
         CheckConstraint("fee_usd >= 0", name="ck_orders_nonneg_fee"),
@@ -284,9 +270,7 @@ class Fill(Base):
 
     __tablename__ = "fills"
 
-    id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, default=uuid4
-    )
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
     order_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("orders.id"), nullable=False
     )
@@ -311,18 +295,14 @@ class Position(Base):
 
     __tablename__ = "positions"
 
-    id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, default=uuid4
-    )
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
     agent_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("agents.id"), nullable=False
     )
     mode: Mapped[AgentMode] = mapped_column(String(10), nullable=False)
     symbol: Mapped[str] = mapped_column(String(50), nullable=False)
     qty: Mapped[Decimal] = mapped_column(Numeric(38, 18), nullable=False, default=Decimal("0"))
-    avg_cost: Mapped[Decimal] = mapped_column(
-        Numeric(38, 18), nullable=False, default=Decimal("0")
-    )
+    avg_cost: Mapped[Decimal] = mapped_column(Numeric(38, 18), nullable=False, default=Decimal("0"))
     realized_pnl_usd_today: Mapped[Decimal] = mapped_column(
         Numeric(38, 18), nullable=False, default=Decimal("0")
     )
@@ -344,9 +324,7 @@ class PaperBalance(Base):
 
     __tablename__ = "paper_balances"
 
-    id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, default=uuid4
-    )
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
     agent_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("agents.id"), nullable=False
     )
@@ -366,9 +344,7 @@ class Approval(Base):
 
     __tablename__ = "approvals"
 
-    id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, default=uuid4
-    )
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
     order_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
     status: Mapped[ApprovalStatus] = mapped_column(
         String(20), nullable=False, default=ApprovalStatus.PENDING
@@ -389,13 +365,9 @@ class KillSwitch(Base):
 
     __tablename__ = "kill_switch"
 
-    id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, default=uuid4
-    )
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
     scope: Mapped[KillSwitchScope] = mapped_column(String(10), nullable=False)
-    agent_id: Mapped[UUID | None] = mapped_column(
-        PGUUID(as_uuid=True), ForeignKey("agents.id")
-    )
+    agent_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("agents.id"))
     engaged: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     engaged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     engaged_by: Mapped[str | None] = mapped_column(String(255))
@@ -415,9 +387,7 @@ class Decision(Base):
 
     __tablename__ = "decisions"
 
-    id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, default=uuid4
-    )
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
     agent_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("agents.id"), nullable=False
     )
@@ -465,9 +435,7 @@ class AdminUser(Base):
 
     __tablename__ = "admin_users"
 
-    id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, default=uuid4
-    )
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
     username: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
@@ -491,9 +459,7 @@ class AdminSession(Base):
 
     __tablename__ = "admin_sessions"
 
-    id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, default=uuid4
-    )
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
     admin_user_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("admin_users.id"), nullable=False
     )
@@ -526,9 +492,7 @@ class Webhook(Base):
 
     __tablename__ = "webhooks"
 
-    id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, default=uuid4
-    )
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
     name: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     url: Mapped[str] = mapped_column(Text, nullable=False)
     events: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False)
@@ -551,16 +515,14 @@ class Webhook(Base):
 
 class UsageStats(Base):
     """Anonymous usage statistics (opt-in, counts only).
-    
+
     Privacy: This table stores only anonymous counts. No symbols, amounts,
     prices, agent identifiers, or exchange keys are stored.
     """
 
     __tablename__ = "usage_stats"
 
-    id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, default=uuid4
-    )
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
     orders_checked: Mapped[int] = mapped_column(nullable=False, default=0)
     orders_allowed: Mapped[int] = mapped_column(nullable=False, default=0)
     orders_denied: Mapped[int] = mapped_column(nullable=False, default=0)
@@ -572,9 +534,7 @@ class UsageStats(Base):
     approvals_denied: Mapped[int] = mapped_column(nullable=False, default=0)
     approvals_expired: Mapped[int] = mapped_column(nullable=False, default=0)
     kill_switch_engaged_count: Mapped[int] = mapped_column(nullable=False, default=0)
-    period_start: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
+    period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     period_end: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=text("now()")
     )

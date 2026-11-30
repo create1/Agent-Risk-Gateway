@@ -459,7 +459,9 @@ class OrderService:
             status=status,
             filled_amount=result.filled_amount,
             avg_fill_price=result.avg_fill_price,
-            fee_usd=result.fee if result.fee_currency in self._settings.usd_equivalents else Decimal("0"),
+            fee_usd=result.fee
+            if result.fee_currency in self._settings.usd_equivalents
+            else Decimal("0"),
             reason=request.reason,
             decision_id=decision_record.id,
             approval_id=approval_id,
@@ -517,9 +519,7 @@ class OrderService:
         """Get the exchange account for the agent."""
 
         result = await self._session.execute(
-            select(ExchangeAccount).where(
-                ExchangeAccount.name == policy.exchange_account
-            )
+            select(ExchangeAccount).where(ExchangeAccount.name == policy.exchange_account)
         )
         return result.scalar_one_or_none()
 

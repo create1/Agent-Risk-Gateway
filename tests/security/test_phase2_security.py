@@ -4,30 +4,17 @@ import os
 import re
 from decimal import Decimal
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from gateway.db.models import (
-    Agent,
-    AgentMode,
-    AgentStatus,
-    AgentPolicy,
-    AgentToken,
-    Decision,
-    DecisionResult,
-    ExchangeAccount,
-)
 from gateway.redaction import (
     clear_registered_secrets,
     redact,
     redact_string,
     register_secret,
 )
-
 
 SRC_DIR = Path(__file__).parent.parent.parent / "src"
 
@@ -85,8 +72,9 @@ class TestSecurityItem1:
         """Test that secrets provider registers secrets for redaction."""
         clear_registered_secrets()
 
-        from gateway.secrets.providers import FileSecretsProvider
         import tempfile
+
+        from gateway.secrets.providers import FileSecretsProvider
 
         key = os.urandom(32).hex()
         with tempfile.NamedTemporaryFile(suffix=".enc", delete=False) as f:
@@ -103,9 +91,11 @@ class TestSecurityItem1:
                 await provider.get_exchange_credentials("test/account")
 
             import asyncio
+
             asyncio.run(test())
 
             from gateway.redaction import _registered_secrets
+
             assert "unique-api-key-for-test" in _registered_secrets
             assert "unique-secret-for-test" in _registered_secrets
 
@@ -145,7 +135,7 @@ class TestSecurityItem2:
                 if re.search(pattern, content):
                     violations.append(f"{py_file}: contains '{pattern}'")
 
-        assert not violations, f"Forbidden patterns found:\n" + "\n".join(violations)
+        assert not violations, "Forbidden patterns found:\n" + "\n".join(violations)
 
 
 class TestSecurityItem3:
@@ -175,7 +165,7 @@ class TestSecurityItem3:
                 if "async def create_order" not in content:
                     violations.append(f"{py_file}: calls create_order()")
 
-        assert not violations, f"create_order() in forbidden locations:\n" + "\n".join(violations)
+        assert not violations, "create_order() in forbidden locations:\n" + "\n".join(violations)
 
 
 class TestSecurityItem4:
@@ -200,6 +190,7 @@ class TestSecurityItem4:
         mock_redis = MagicMock()
 
         import redis
+
         mock_redis.hgetall = AsyncMock(side_effect=redis.RedisError("Connection failed"))
 
         mock_result = MagicMock()
@@ -233,12 +224,12 @@ class TestSecurityItem6:
 
     def test_token_uses_secure_comparison(self):
         """Test that token verification uses secure comparison."""
-        from gateway.auth.tokens import constant_time_compare
         import inspect
 
+        from gateway.auth.tokens import constant_time_compare
+
         source = inspect.getsource(constant_time_compare)
-        assert "compare_digest" in source, \
-            "Token verification should use constant-time comparison"
+        assert "compare_digest" in source, "Token verification should use constant-time comparison"
 
     def test_constant_time_compare_function(self):
         """Test that constant_time_compare exists and works."""
@@ -276,7 +267,7 @@ class TestSecurityItem8:
 
     def test_order_request_requires_positive_amount(self):
         """Test that order validation rejects negative amounts."""
-        from gateway.services.orders import OrderRequest, OrderService, InvalidOrderError
+        from gateway.services.orders import InvalidOrderError, OrderRequest, OrderService
 
         request = OrderRequest(
             symbol="BTC/USD",
@@ -298,7 +289,7 @@ class TestSecurityItem8:
 
     def test_order_request_requires_reason(self):
         """Test that order validation requires reason."""
-        from gateway.services.orders import OrderRequest, OrderService, InvalidOrderError
+        from gateway.services.orders import InvalidOrderError, OrderRequest, OrderService
 
         request = OrderRequest(
             symbol="BTC/USD",
@@ -320,7 +311,7 @@ class TestSecurityItem8:
 
     def test_limit_order_requires_price(self):
         """Test that limit orders require a price."""
-        from gateway.services.orders import OrderRequest, OrderService, InvalidOrderError
+        from gateway.services.orders import InvalidOrderError, OrderRequest, OrderService
 
         request = OrderRequest(
             symbol="BTC/USD",

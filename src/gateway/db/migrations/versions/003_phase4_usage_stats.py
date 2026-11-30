@@ -9,8 +9,8 @@ prices, agent identifiers, or exchange keys are stored. Collection is OFF
 by default and requires explicit opt-in via USAGE_STATS_ENABLED=true.
 """
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "003_phase4"

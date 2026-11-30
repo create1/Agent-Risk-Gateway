@@ -169,7 +169,7 @@ class Settings(BaseSettings):
             "No symbols, amounts, or keys are collected."
         ),
     )
-    
+
     # Feedback
     feedback_url: str = Field(
         default="https://github.com/create1/Agent-Risk-Gateway/issues",

@@ -21,8 +21,13 @@ def cli() -> None:
 
 
 @cli.command()
-@click.option("--admin-password", prompt=True, hide_input=True, confirmation_prompt=True,
-              help="Admin password for dashboard access")
+@click.option(
+    "--admin-password",
+    prompt=True,
+    hide_input=True,
+    confirmation_prompt=True,
+    help="Admin password for dashboard access",
+)
 def init(admin_password: str) -> None:
     """Initialize the gateway database and create admin user."""
     import subprocess
@@ -57,8 +62,7 @@ def agent() -> None:
 
 @agent.command("create")
 @click.argument("name")
-@click.option("--mode", type=click.Choice(["paper", "live"]), default="paper",
-              help="Trading mode")
+@click.option("--mode", type=click.Choice(["paper", "live"]), default="paper", help="Trading mode")
 def agent_create(name: str, mode: str) -> None:
     """Create a new agent."""
     from uuid import uuid4
@@ -109,9 +113,7 @@ def agent_apply(policy_file: str) -> None:
             sys.exit(1)
 
         async with get_session() as session:
-            result = await session.execute(
-                select(Agent).where(Agent.name == policy.agent)
-            )
+            result = await session.execute(select(Agent).where(Agent.name == policy.agent))
             agent = result.scalar_one_or_none()
 
             if agent is None:
@@ -191,9 +193,14 @@ def token() -> None:
 
 @token.command("issue")
 @click.argument("agent_name")
-@click.option("--scope", "-s", multiple=True, default=["read", "trade"],
-              type=click.Choice(["read", "trade"]),
-              help="Token scopes (can be specified multiple times)")
+@click.option(
+    "--scope",
+    "-s",
+    multiple=True,
+    default=["read", "trade"],
+    type=click.Choice(["read", "trade"]),
+    help="Token scopes (can be specified multiple times)",
+)
 @click.option("--expiry-days", default=30, help="Days until expiration")
 def token_issue(agent_name: str, scope: tuple[str, ...], expiry_days: int) -> None:
     """Issue a new token for an agent."""
@@ -206,9 +213,7 @@ def token_issue(agent_name: str, scope: tuple[str, ...], expiry_days: int) -> No
 
     async def run_issue() -> None:
         async with get_session() as session:
-            result = await session.execute(
-                select(Agent).where(Agent.name == agent_name)
-            )
+            result = await session.execute(select(Agent).where(Agent.name == agent_name))
             agent = result.scalar_one_or_none()
 
             if agent is None:
@@ -337,14 +342,24 @@ def audit_verify() -> None:
 @click.option("--to-seq", type=int, help="End sequence number")
 @click.option("--from", "from_date", type=click.DateTime(), help="Start date (ISO format)")
 @click.option("--to", "to_date", type=click.DateTime(), help="End date (ISO format)")
-@click.option("--format", "output_format", type=click.Choice(["jsonl", "csv"]),
-              default="jsonl", help="Output format")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["jsonl", "csv"]),
+    default="jsonl",
+    help="Output format",
+)
 @click.option("--output", "-o", type=click.Path(), help="Output file (default: stdout)")
-def audit_export(from_seq: int | None, to_seq: int | None,
-                 from_date, to_date,
-                 output_format: str, output: str | None) -> None:
+def audit_export(
+    from_seq: int | None,
+    to_seq: int | None,
+    from_date,
+    to_date,
+    output_format: str,
+    output: str | None,
+) -> None:
     """Export audit log entries.
-    
+
     Can filter by sequence number (--from-seq, --to-seq) or date (--from, --to).
     """
     from gateway.audit.export import export_audit_log
@@ -389,9 +404,7 @@ def kill(agent_name: str | None, reason: str) -> None:
         async with get_session() as session:
             agent_id = None
             if agent_name:
-                result = await session.execute(
-                    select(Agent).where(Agent.name == agent_name)
-                )
+                result = await session.execute(select(Agent).where(Agent.name == agent_name))
                 agent = result.scalar_one_or_none()
                 if agent is None:
                     click.echo(f"Agent not found: {agent_name}", err=True)
@@ -423,9 +436,7 @@ def unkill(agent_name: str | None, reason: str) -> None:
         async with get_session() as session:
             agent_id = None
             if agent_name:
-                result = await session.execute(
-                    select(Agent).where(Agent.name == agent_name)
-                )
+                result = await session.execute(select(Agent).where(Agent.name == agent_name))
                 agent = result.scalar_one_or_none()
                 if agent is None:
                     click.echo(f"Agent not found: {agent_name}", err=True)

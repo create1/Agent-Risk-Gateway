@@ -1,8 +1,5 @@
 """Unit tests for OPAClient and policy_client module."""
 
-import hashlib
-import json
-from datetime import UTC, datetime
 from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -14,8 +11,8 @@ from gateway.services.policy_client import (
     OPAClient,
     PolicyDecision,
     PolicyUnavailableError,
-    get_opa_client,
     close_opa_client,
+    get_opa_client,
 )
 
 
@@ -220,9 +217,7 @@ class TestOPAClient:
         """Test evaluate_order passes approved flag to OPA."""
         mock_response = MagicMock()
         mock_response.status_code = 200
-        mock_response.json.return_value = {
-            "result": {"result": "allow", "violations": []}
-        }
+        mock_response.json.return_value = {"result": {"result": "allow", "violations": []}}
 
         client._client = AsyncMock()
         client._client.post.return_value = mock_response
@@ -340,9 +335,7 @@ class TestOPAClient:
         """Test evaluate_order computes deterministic input hash."""
         mock_response = MagicMock()
         mock_response.status_code = 200
-        mock_response.json.return_value = {
-            "result": {"result": "allow", "violations": []}
-        }
+        mock_response.json.return_value = {"result": {"result": "allow", "violations": []}}
 
         client._client = AsyncMock()
         client._client.post.return_value = mock_response
@@ -478,6 +471,7 @@ class TestModuleFunctions:
     def reset_client(self):
         """Reset the global client before each test."""
         import gateway.services.policy_client as pc
+
         pc._client = None
         yield
         pc._client = None
@@ -510,6 +504,7 @@ class TestModuleFunctions:
     async def test_close_opa_client_no_client(self):
         """Test close_opa_client does nothing when no client."""
         import gateway.services.policy_client as pc
+
         pc._client = None
 
         # Should not raise

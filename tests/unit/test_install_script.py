@@ -22,7 +22,7 @@ class TestInstallScript:
         """Install script should be executable."""
         import os
         import stat
-        
+
         mode = os.stat(install_script).st_mode
         assert mode & stat.S_IXUSR  # Owner can execute
 
@@ -60,7 +60,7 @@ class TestInstallScript:
     def test_script_checks_prerequisites(self, install_script: Path) -> None:
         """Install script should check for required tools."""
         content = install_script.read_text()
-        
+
         # Should check for git
         assert "git" in content
         # Should check for docker
@@ -69,14 +69,14 @@ class TestInstallScript:
     def test_script_generates_secrets(self, install_script: Path) -> None:
         """Install script should generate secure secrets."""
         content = install_script.read_text()
-        
+
         # Should use openssl for secret generation
         assert "openssl rand" in content
 
     def test_no_hardcoded_passwords(self, install_script: Path) -> None:
         """Install script should not contain hardcoded passwords."""
         content = install_script.read_text()
-        
+
         # Should not have example passwords in final version
         # Allow "password" as variable name or prompt text
         lines = content.split("\n")
