@@ -206,6 +206,13 @@
       <ul class="log" id="record-list"></ul>
     </section>
 
+    <section class="card" id="study">
+      <h2>Study</h2>
+      <p class="muted">Four rules are scored on the earlier days. The leader is checked on the later days, which were not used to pick it. A new rule replaces the original only when those later days make more after the 0.10% paper fee on each side.</p>
+      <p id="study-summary" class="muted">Loading the study.</p>
+      <ul class="log" id="study-list"></ul>
+    </section>
+
     <section class="card">
       <h2>Desk log</h2>
       <ul class="log" id="log"><li class="muted">No orders yet.</li></ul>
@@ -474,11 +481,97 @@
       });
     }
 
+    const STUDY_QTY = 0.001;
+    const STUDY_FEE = 0.001;
+    const STUDY_RULES = [
+      { id: "red-green", name: "After a red day, sell on the next green day" },
+      { id: "red-next", name: "After a red day, sell the next day" },
+      { id: "two-red", name: "After two red days, sell on the next green day" },
+      { id: "green-next", name: "After a green day, sell the next day" }
+    ];
+
+    function ruleNet(buy, sell) {
+      return STUDY_QTY * (sell - buy) - STUDY_FEE * STUDY_QTY * (buy + sell);
+    }
+
+    function runRule(candles, id) {
+      let open = null;
+      let reds = 0;
+      let net = 0;
+      let count = 0;
+      candles.forEach(function (c) {
+        const red = c.close < c.open;
+        const green = c.close > c.open;
+        reds = red ? reds + 1 : 0;
+        if (open !== null) {
+          const heldDay = id === "red-next" || id === "green-next";
+          if (heldDay || green) {
+            net += ruleNet(open.close, c.close);
+            count += 1;
+            open = null;
+          }
+        }
+        if (open === null) {
+          if ((id === "red-green" || id === "red-next") && red) open = c;
+          else if (id === "two-red" && reds >= 2) open = c;
+          else if (id === "green-next" && green) open = c;
+        }
+      });
+      return { count: count, net: net };
+    }
+
+    function paintStudy(candles) {
+      const summary = document.getElementById("study-summary");
+      const list = document.getElementById("study-list");
+      if (candles.length < 70) {
+        summary.textContent = "Not enough completed days to hold some back.";
+        return;
+      }
+      const train = candles.slice(0, 60);
+      const test = candles.slice(60);
+      const scored = STUDY_RULES.map(function (rule) {
+        return {
+          id: rule.id,
+          name: rule.name,
+          train: runRule(train, rule.id),
+          test: runRule(test, rule.id)
+        };
+      });
+      const chosen = scored.reduce(function (best, rule) {
+        return rule.train.net > best.train.net ? rule : best;
+      }, scored[0]);
+      const baseline = scored[0];
+      const kept = chosen.id !== baseline.id && chosen.test.net > baseline.test.net;
+      const keptRule = kept ? chosen : baseline;
+      const trainStart = train[0].date;
+      const trainEnd = train[train.length - 1].date;
+      const testStart = test[0].date;
+      const testEnd = test[test.length - 1].date;
+      if (kept) {
+        summary.textContent = "Kept a new rule: " + chosen.name + ". It made " + money(chosen.train.net) + " from " + trainStart + " to " + trainEnd + ", and " + money(chosen.test.net) + " from " + testStart + " to " + testEnd + ". The original rule made " + money(baseline.test.net) + " on those later days.";
+      } else if (chosen.id === baseline.id) {
+        summary.textContent = "Kept the original rule. From " + trainStart + " to " + trainEnd + " it made " + money(chosen.train.net) + " after fees, more than the other three. From " + testStart + " to " + testEnd + " it finished at " + money(chosen.test.net) + ". The study did not find an improvement.";
+      } else {
+        summary.textContent = "The earlier days favored a new rule, " + chosen.name + ", at " + money(chosen.train.net) + ". From " + testStart + " to " + testEnd + " it finished at " + money(chosen.test.net) + " and the original finished at " + money(baseline.test.net) + ", so the change was not kept.";
+      }
+      list.textContent = "";
+      scored.forEach(function (rule) {
+        const item = document.createElement("li");
+        const mark = rule.id === keptRule.id ? "kept" : "left";
+        item.textContent = mark + " — " + rule.name + " — earlier " + money(rule.train.net) + " (" + rule.train.count + " trades), later " + money(rule.test.net) + " (" + rule.test.count + " trades)";
+        list.appendChild(item);
+      });
+    }
+
     fetch("btc-daily.json")
       .then(function (res) { return res.json(); })
-      .then(function (data) { paintRecord(data.candles); })
+      .then(function (data) {
+        paintRecord(data.candles);
+        paintStudy(data.candles);
+      })
       .catch(function () {
         document.getElementById("record-summary").textContent = "The daily candle file did not load.";
+        document.getElementById("study-summary").textContent = "The daily candle file did not load.";
       });
 
     document.getElementById("last-price").textContent = money(PRICE);
