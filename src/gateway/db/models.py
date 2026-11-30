@@ -108,6 +108,14 @@ class ActorType(str, Enum):
     SYSTEM = "system"
 
 
+def enum_value(value: object) -> str:
+    """Return the stored value of an enum member or a plain string column."""
+    member = getattr(value, "value", value)
+    if member is value:
+        return str(value)
+    return str(member)
+
+
 class Agent(Base):
     """Trading agent."""
 

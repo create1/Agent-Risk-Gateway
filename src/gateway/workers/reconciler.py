@@ -16,7 +16,9 @@ from gateway.db.models import (
     Fill,
     Order,
     OrderStatus,
+    OrderType,
     Position,
+    enum_value,
 )
 from gateway.db.session import get_session
 from gateway.exchanges.paper import PaperEngine
@@ -117,7 +119,7 @@ class Reconciler:
         engine = self._paper_engines[agent_key]
 
         for order in orders:
-            if order.type.value != "limit":
+            if enum_value(order.type) != OrderType.LIMIT:
                 continue
 
             if order.exchange_order_id is None:
