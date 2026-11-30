@@ -43,7 +43,7 @@ dev = [
 ]
 
 [project.scripts]
-gw = "gateway.cli.main:cli"
+gw = "cli.main:cli"
 gateway-mcp-stdio = "gateway.mcp_server.stdio:main"
 
 [build-system]
