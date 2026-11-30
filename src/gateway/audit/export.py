@@ -19,6 +19,8 @@ async def export_audit_log(
     to_seq: int | None = None,
     from_ts: datetime | None = None,
     to_ts: datetime | None = None,
+    from_date: datetime | None = None,
+    to_date: datetime | None = None,
     output_format: Literal["jsonl", "csv"] = "jsonl",
     batch_size: int = 1000,
 ) -> AsyncIterator[str]:
@@ -31,12 +33,18 @@ async def export_audit_log(
         to_seq: End sequence number (inclusive)
         from_ts: Start timestamp (inclusive)
         to_ts: End timestamp (inclusive)
+        from_date: Start date (alias for from_ts)
+        to_date: End date (alias for to_ts)
         output_format: Output format (jsonl or csv)
         batch_size: Number of entries per batch
 
     Yields:
         Lines of exported data
     """
+    if from_date is not None and from_ts is None:
+        from_ts = from_date
+    if to_date is not None and to_ts is None:
+        to_ts = to_date
     query = select(AuditLog).order_by(AuditLog.seq)
 
     if from_seq is not None:

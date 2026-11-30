@@ -1,81 +1,224 @@
 # Agent Risk Gateway
 
-A self-hosted, non-custodial gateway that sits between AI trading agents and crypto exchange accounts. Agents connect via MCP or REST. Every order is checked against policy, logged, and only then sent to the exchange. Agents never see exchange API keys.
+A self-hosted, non-custodial gateway that sits between AI trading agents and crypto exchange accounts. Every order is policy-checked, logged, and controlled before reaching an exchange.
 
-## Core Promises
+## What It Is
 
-1. **No order reaches an exchange without a recorded policy decision**
-2. **Agents cannot read exchange keys**
-3. **No code path can move funds off an exchange** (no withdrawals, transfers, deposit addresses)
-4. **One action stops everything**: kill switch halts new orders and cancels open ones
-5. **Every request, decision, and result is in an append-only, tamper-evident audit log**
+- **Policy Enforcement**: Every order checked against configurable rules (position limits, rate limits, approval thresholds)
+- **Non-Custodial**: Your exchange keys stay in your secrets store; agents never see them
+- **Audit Trail**: Tamper-evident, hash-chained log of every decision and action
+- **Kill Switch**: One button stops all trading and cancels open orders
+- **Paper Trading**: Test agents with live market data before going live
 
-## What This Is NOT
+## What It Is NOT
 
-- Not custody, holding funds, matching orders, or liquidity provision
-- No withdrawals, transfers, fiat on-ramps, or any value movement
-- No trading signals, strategies, recommendations, or investment advice
-- No token
-- No hosted multi-tenant SaaS (single-tenant, self-hosted only)
+- Not custody (we never hold funds)
+- Not a trading signal or strategy provider
+- Not investment advice
+- Not a hosted service (self-hosted only)
+- Not capable of withdrawals or transfers (by design)
 
 ## Security Model
 
-- Exchange keys live only in the secrets store (OpenBao or encrypted file)
-- Keys are loaded into memory and never serialized, logged, or returned
-- Redaction filter scrubs secrets from all logs and responses
-- Gateway tokens are separate from exchange keys; agents cannot access exchange credentials
-- Trust boundary: agents are untrusted; everything from agents is untrusted input
+### Core Guarantees
 
-## Quick Start (Paper Trading)
+1. **No order reaches an exchange without a recorded policy decision.**
+2. **Agents cannot read exchange API keys.** Keys are isolated in a secrets store.
+3. **No code path can move funds off an exchange.** No withdrawals, transfers, or deposit addresses.
+4. **One action stops everything.** The kill switch halts new orders and cancels open ones.
+5. **Every request, decision, and result is in an append-only, tamper-evident audit log.**
+
+### Trust Boundary
+
+The agent is **untrusted**. Everything from the agent (MCP tools, REST calls, stdio transport) is validated and policy-checked before action.
+
+### Key Isolation
+
+- Exchange keys live only in OpenBao (or encrypted file for dev)
+- Only the exchange adapter module can access secrets
+- Redaction filter removes keys from all logs and responses
+- MCP stdio transport has no access to database or secrets credentials
+
+### Authentication
+
+- **Agents**: Gateway tokens (Bearer), scoped (read/trade)
+- **Admins**: Session cookie (HttpOnly, SameSite=Strict) + CSRF token
+- **Remote Access**: OAuth 2.1 JWT validation (when ALLOW_REMOTE=true)
+
+## Quickstart (Paper Trading)
 
 ```bash
-# Start services
+# 1. Clone and start services
+git clone https://github.com/<org>/Agent-Risk-Gateway.git
+cd Agent-Risk-Gateway
 docker compose up -d
 
-# Initialize database
-gw init --admin-password your-admin-password
+# 2. Initialize gateway
+gw init --admin-password <your-password>
 
-# Create an agent
-gw agent create my-bot --mode paper
+# 3. Create an agent
+gw agent create my-bot
 
-# Apply a policy
-gw agent apply config/agents/example-agent.yaml
+# 4. Apply a policy
+cp config/agents/example-agent.yaml config/agents/my-bot.yaml
+# Edit the policy file to set allowed symbols, limits, etc.
+gw agent apply config/agents/my-bot.yaml
 
-# Issue a token
+# 5. Issue a token
 gw token issue my-bot
+# Save this token! It's shown only once.
+
+# 6. Access the dashboard
+open http://localhost:8000/dashboard
 ```
 
 ## Going Live Checklist
 
-1. **Trade-only keys**: Create API keys with trading permissions only, withdrawals disabled
-2. **Withdrawals disabled**: Attest that withdrawal permission is disabled at the exchange
-3. **IP allowlist**: Configure IP restrictions on exchange API keys where supported
-4. **Separate containers**: Run agents in a separate container/user from the gateway
-5. **OpenBao**: Use OpenBao for secrets in production (not file provider)
+Before promoting an agent from paper to live:
 
-## Kill Switch
+1. **Exchange API Key**:
+   - Create a trade-only key (no withdrawals)
+   - Enable IP allowlisting if the exchange supports it
+   - Attest `withdrawals_disabled_attested: true` in the account config
 
+2. **Secrets Store**:
+   - Use OpenBao in production (not file provider)
+   - Store keys at `gateway/exchanges/<account-name>`
+
+3. **Promotion Criteria**:
+   - Meet minimum paper trading days
+   - Meet minimum paper trades
+   - Stay within drawdown limit
+
+4. **Process Isolation**:
+   - Run agents in separate containers from the gateway
+   - Agents should not have filesystem access to gateway files
+
+5. **Network Security**:
+   - Gateway binds to localhost by default
+   - For remote access, enable OAuth and use HTTPS
+
+## Kill Switch Usage
+
+### Dashboard
+Click the red "Engage Kill Switch" button on the overview page.
+
+### CLI
 ```bash
-# Engage global kill switch
+# Global kill
 gw kill --reason "Emergency stop"
 
-# Engage per-agent kill switch
+# Agent-specific kill
 gw kill --agent my-bot --reason "Agent misbehaving"
 
-# Release kill switch
+# Release
 gw unkill --reason "Issue resolved"
 ```
 
-## Audit Verification
+### API
+```bash
+curl -X POST http://localhost:8000/v1/admin/kill/global \
+  -H "Authorization: Bearer <session-token>" \
+  -H "X-CSRF-Token: <csrf-token>" \
+  -d '{"reason": "Emergency"}'
+```
+
+## Audit Log
+
+### Verify Chain Integrity
+```bash
+gw audit verify
+```
+
+### Export
+```bash
+# JSONL format
+gw audit export --format jsonl -o audit.jsonl
+
+# CSV format with date range
+gw audit export --from 2026-11-01 --to 2026-11-30 --format csv -o audit.csv
+```
+
+## Configuration
+
+### Gateway Config (`config/gateway.example.yaml`)
+
+```yaml
+# See config/gateway.example.yaml for all options
+```
+
+### Agent Policy (`config/agents/<name>.yaml`)
+
+```yaml
+agent: my-bot
+mode: paper
+exchange_account: kraken-main
+allocation_usd: "2000"
+
+rules:
+  allowed_symbols: ["BTC/USD", "ETH/USD"]
+  allowed_sides: ["buy", "sell"]
+  allowed_order_types: ["limit", "market"]
+  max_order_notional_usd: "250"
+  daily_notional_cap_usd: "2000"
+  daily_realized_loss_cap_usd: "100"
+  max_open_orders: 5
+  max_orders_per_minute: 6
+  max_position_notional_usd: "1000"
+  require_approval_above_usd: "150"
+
+promotion:
+  min_paper_days: 7
+  min_paper_trades: 20
+  max_paper_drawdown_pct: 10
+```
+
+## MCP Agent Integration
+
+### Streamable HTTP
+```json
+{
+  "mcpServers": {
+    "risk-gateway": {
+      "url": "http://localhost:8000/mcp",
+      "headers": {
+        "Authorization": "Bearer gw_<token>"
+      }
+    }
+  }
+}
+```
+
+### stdio
+```bash
+export AGENT_TOKEN="gw_<token>"
+gateway-mcp-stdio --token-env AGENT_TOKEN
+```
+
+## Development
 
 ```bash
-# Verify audit log chain integrity
-gw audit verify
+# Install dependencies
+pip install -e ".[dev]"
 
-# Export audit log
-gw audit export --format jsonl --output audit.jsonl
+# Run tests
+pytest
+
+# Type checking
+mypy --strict src/
+
+# Linting
+ruff check src/
+ruff format src/
+
+# Policy tests
+opa test policy/
 ```
 
 ## License
 
 Apache 2.0
+
+---
+
+**Security Contact**: For security issues, please open a private security advisory on GitHub.

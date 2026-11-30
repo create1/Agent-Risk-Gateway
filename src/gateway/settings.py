@@ -124,6 +124,42 @@ class Settings(BaseSettings):
         default=["USD", "USDT", "USDC", "BUSD", "DAI", "TUSD", "USDP"],
     )
 
+    # OAuth 2.1 (for remote MCP/REST)
+    oauth_enabled: bool = Field(
+        default=False,
+        description="Enable OAuth 2.1 JWT validation for remote endpoints",
+    )
+    oauth_issuer: str = Field(
+        default="",
+        description="Expected JWT issuer (iss claim)",
+    )
+    oauth_audience: str = Field(
+        default="",
+        description="Expected JWT audience (aud claim)",
+    )
+    oauth_jwks_uri: str = Field(
+        default="",
+        description="JWKS URI for public key retrieval",
+    )
+    oauth_required_scopes: list[str] = Field(
+        default_factory=list,
+        description="Required OAuth scopes for access",
+    )
+
+    # Webhooks
+    webhook_timeout_seconds: int = Field(
+        default=10,
+        ge=1,
+        le=60,
+        description="Webhook HTTP request timeout in seconds",
+    )
+    webhook_retry_count: int = Field(
+        default=3,
+        ge=0,
+        le=10,
+        description="Number of webhook retry attempts on failure",
+    )
+
     @field_validator("database_url")
     @classmethod
     def validate_database_url(cls, v: str) -> str:

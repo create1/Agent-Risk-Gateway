@@ -16,6 +16,8 @@ COPY config/ config/
 
 RUN uv pip install --system -e ".[dev]"
 
+COPY . .
+
 EXPOSE 8000
 
 CMD ["uvicorn", "gateway.main:app", "--host", "0.0.0.0", "--port", "8000"]

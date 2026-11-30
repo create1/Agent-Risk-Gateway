@@ -1,8 +1,6 @@
-"""Approvals service for order approval workflow."""
+"""Approval service for order approvals."""
 
-import asyncio
 from datetime import UTC, datetime
-from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import select, update
@@ -12,80 +10,133 @@ from gateway.audit.writer import write_audit_entry
 from gateway.db.models import (
     ActorType,
     Agent,
-    AgentPolicy,
     Approval,
     ApprovalStatus,
     Order,
     OrderStatus,
 )
+from gateway.exchanges.adapter import ExchangeAdapter
 from gateway.logging import get_logger
-from gateway.services.policy_loader import load_policy_from_dict
-from gateway.settings import get_settings
+from gateway.services.killswitch import KillSwitchService
+from gateway.services.policy_client import OPAClient
+from gateway.services.webhooks import WebhookService
 
 logger = get_logger(__name__)
 
 
 class ApprovalError(Exception):
-    """Approval error."""
+    """Base class for approval errors."""
 
-    pass
+    def __init__(self, code: str, message: str) -> None:
+        self.code = code
+        self.message = message
+        super().__init__(message)
+
+
+class ApprovalNotFoundError(ApprovalError):
+    """Approval not found."""
+
+    def __init__(self, approval_id: UUID) -> None:
+        super().__init__("NOT_FOUND", f"Approval not found: {approval_id}")
+
+
+class ApprovalExpiredError(ApprovalError):
+    """Approval has expired."""
+
+    def __init__(self, approval_id: UUID) -> None:
+        super().__init__("EXPIRED", f"Approval has expired: {approval_id}")
+
+
+class ApprovalAlreadyDecidedError(ApprovalError):
+    """Approval has already been decided."""
+
+    def __init__(self, approval_id: UUID, status: str) -> None:
+        super().__init__("ALREADY_DECIDED", f"Approval already {status}: {approval_id}")
 
 
 class ApprovalService:
     """Service for managing order approvals."""
 
-    def __init__(self, session: AsyncSession) -> None:
-        """Initialize approval service."""
-        self._session = session
-        self._settings = get_settings()
-
-    async def get_pending_approvals(
+    def __init__(
         self,
-        agent_id: UUID | None = None,
-        limit: int = 100,
-    ) -> list[dict]:
-        """
-        Get pending approvals.
+        session: AsyncSession,
+        opa_client: OPAClient | None = None,
+        adapter: ExchangeAdapter | None = None,
+    ) -> None:
+        self._session = session
+        self._opa = opa_client
+        self._adapter = adapter
+        self._killswitch = KillSwitchService(session, None)
 
-        Args:
-            agent_id: Optional filter by agent
-            limit: Max number to return
-
-        Returns:
-            List of approval details
-        """
-        query = (
+    async def get_pending_approvals(self) -> list[dict]:
+        """Get all pending approvals with order details."""
+        result = await self._session.execute(
             select(Approval, Order, Agent)
-            .join(Order, Order.approval_id == Approval.id)
-            .join(Agent, Agent.id == Order.agent_id)
-            .where(Approval.status == ApprovalStatus.PENDING.value)
+            .join(Order, Approval.order_id == Order.id)
+            .join(Agent, Order.agent_id == Agent.id)
+            .where(Approval.status == ApprovalStatus.PENDING)
+            .order_by(Approval.requested_at.desc())
         )
-
-        if agent_id:
-            query = query.where(Order.agent_id == agent_id)
-
-        query = query.order_by(Approval.requested_at.asc()).limit(limit)
-        result = await self._session.execute(query)
+        rows = result.all()
 
         approvals = []
-        for approval, order, agent in result.all():
-            approvals.append({
-                "approval_id": str(approval.id),
-                "order_id": str(order.id),
-                "agent_id": str(agent.id),
-                "agent_name": agent.name,
-                "symbol": order.symbol,
-                "side": order.side.value if hasattr(order.side, "value") else order.side,
-                "type": order.type.value if hasattr(order.type, "value") else order.type,
-                "amount": str(order.amount),
-                "price": str(order.price) if order.price else None,
-                "notional_usd": str(order.notional_usd_est),
-                "reason": order.reason,
-                "requested_at": approval.requested_at.isoformat(),
-                "expires_at": approval.expires_at.isoformat(),
-            })
+        for approval, order, agent in rows:
+            approvals.append(
+                {
+                    "approval_id": str(approval.id),
+                    "order_id": str(order.id),
+                    "agent_name": agent.name,
+                    "agent_id": str(agent.id),
+                    "symbol": order.symbol,
+                    "side": order.side.value if hasattr(order.side, "value") else order.side,
+                    "type": order.type.value if hasattr(order.type, "value") else order.type,
+                    "amount": str(order.amount),
+                    "price": str(order.price) if order.price else None,
+                    "notional_usd": str(order.notional_usd_est),
+                    "reason": order.reason,
+                    "requested_at": approval.requested_at.isoformat(),
+                    "expires_at": approval.expires_at.isoformat(),
+                }
+            )
 
         return approvals
+
+    async def get_approval(self, approval_id: UUID) -> dict | None:
+        """Get approval details by ID."""
+        result = await self._session.execute(
+            select(Approval, Order, Agent)
+            .join(Order, Approval.order_id == Order.id)
+            .join(Agent, Order.agent_id == Agent.id)
+            .where(Approval.id == approval_id)
+        )
+        row = result.one_or_none()
+
+        if row is None:
+            return None
+
+        approval, order, agent = row
+
+        return {
+            "approval_id": str(approval.id),
+            "order_id": str(order.id),
+            "agent_name": agent.name,
+            "agent_id": str(agent.id),
+            "symbol": order.symbol,
+            "side": order.side.value if hasattr(order.side, "value") else order.side,
+            "type": order.type.value if hasattr(order.type, "value") else order.type,
+            "amount": str(order.amount),
+            "price": str(order.price) if order.price else None,
+            "notional_usd": str(order.notional_usd_est),
+            "reason": order.reason,
+            "status": approval.status.value
+            if hasattr(approval.status, "value")
+            else approval.status,
+            "requested_at": approval.requested_at.isoformat(),
+            "expires_at": approval.expires_at.isoformat(),
+            "decided_at": approval.decided_at.isoformat() if approval.decided_at else None,
+            "decided_by": approval.decided_by,
+            "note": approval.note,
+        }
 
     async def approve(
         self,
@@ -96,45 +147,52 @@ class ApprovalService:
         """
         Approve an order.
 
-        Args:
-            approval_id: Approval ID
-            decided_by: Admin username
-            note: Optional note
-
-        Returns:
-            Result with order details
-
-        Raises:
-            ApprovalError: If approval fails
+        Returns the updated approval details.
         """
-        approval = await self._get_approval(approval_id)
+        approval = await self._get_approval_or_raise(approval_id)
+        await self._check_not_decided(approval)
+        await self._check_not_expired(approval)
 
-        if approval is None:
-            raise ApprovalError("Approval not found")
+        result = await self._session.execute(
+            select(Order, Agent)
+            .join(Agent, Order.agent_id == Agent.id)
+            .where(Order.id == approval.order_id)
+        )
+        row = result.one_or_none()
+        if row is None:
+            raise ApprovalError("ORDER_NOT_FOUND", "Associated order not found")
 
-        status = approval.status.value if hasattr(approval.status, "value") else approval.status
-        if status != "pending":
-            raise ApprovalError(f"Approval is not pending: {status}")
+        order, agent = row
 
-        now = datetime.now(UTC)
-        if now > approval.expires_at:
-            await self._expire_approval(approval)
-            raise ApprovalError("Approval has expired")
-
-        order = await self._get_order(approval.order_id)
-        if order is None:
-            raise ApprovalError("Order not found")
+        engaged, reason = await self._killswitch.check_postgres_authoritative(agent.id)
+        if engaged:
+            await self._session.execute(
+                update(Approval)
+                .where(Approval.id == approval_id)
+                .values(
+                    status=ApprovalStatus.DENIED,
+                    decided_at=datetime.now(UTC),
+                    decided_by="system",
+                    note=f"Kill switch engaged: {reason}",
+                )
+            )
+            await self._session.execute(
+                update(Order).where(Order.id == order.id).values(status=OrderStatus.REJECTED)
+            )
+            await self._session.flush()
+            raise ApprovalError("KILL_SWITCH_ENGAGED", f"Kill switch engaged: {reason}")
 
         await self._session.execute(
             update(Approval)
             .where(Approval.id == approval_id)
             .values(
                 status=ApprovalStatus.APPROVED,
-                decided_at=now,
+                decided_at=datetime.now(UTC),
                 decided_by=decided_by,
                 note=note,
             )
         )
+        await self._session.flush()
 
         await write_audit_entry(
             self._session,
@@ -149,15 +207,20 @@ class ApprovalService:
             },
         )
 
-        await self._session.flush()
+        webhook_service = WebhookService(self._session)
+        await webhook_service.trigger_event(
+            "approval_decided",
+            {
+                "approval_id": str(approval_id),
+                "order_id": str(order.id),
+                "agent_id": str(agent.id),
+                "agent_name": agent.name,
+                "decision": "approved",
+                "decided_by": decided_by,
+            },
+        )
 
-        return {
-            "approval_id": str(approval_id),
-            "order_id": str(order.id),
-            "decision": "approved",
-            "decided_by": decided_by,
-            "decided_at": now.isoformat(),
-        }
+        return await self.get_approval(approval_id) or {}
 
     async def deny(
         self,
@@ -168,45 +231,39 @@ class ApprovalService:
         """
         Deny an order.
 
-        Args:
-            approval_id: Approval ID
-            decided_by: Admin username
-            note: Optional note
-
-        Returns:
-            Result dict
+        Returns the updated approval details.
         """
-        approval = await self._get_approval(approval_id)
+        approval = await self._get_approval_or_raise(approval_id)
+        await self._check_not_decided(approval)
+        await self._check_not_expired(approval)
 
-        if approval is None:
-            raise ApprovalError("Approval not found")
+        result = await self._session.execute(
+            select(Order, Agent)
+            .join(Agent, Order.agent_id == Agent.id)
+            .where(Order.id == approval.order_id)
+        )
+        row = result.one_or_none()
+        if row is None:
+            raise ApprovalError("ORDER_NOT_FOUND", "Associated order not found")
 
-        status = approval.status.value if hasattr(approval.status, "value") else approval.status
-        if status != "pending":
-            raise ApprovalError(f"Approval is not pending: {status}")
-
-        order = await self._get_order(approval.order_id)
-        if order is None:
-            raise ApprovalError("Order not found")
-
-        now = datetime.now(UTC)
+        order, agent = row
 
         await self._session.execute(
             update(Approval)
             .where(Approval.id == approval_id)
             .values(
                 status=ApprovalStatus.DENIED,
-                decided_at=now,
+                decided_at=datetime.now(UTC),
                 decided_by=decided_by,
                 note=note,
             )
         )
 
         await self._session.execute(
-            update(Order)
-            .where(Order.id == order.id)
-            .values(status=OrderStatus.REJECTED)
+            update(Order).where(Order.id == order.id).values(status=OrderStatus.REJECTED)
         )
+
+        await self._session.flush()
 
         await write_audit_entry(
             self._session,
@@ -221,115 +278,91 @@ class ApprovalService:
             },
         )
 
-        await self._session.flush()
-
-        return {
-            "approval_id": str(approval_id),
-            "order_id": str(order.id),
-            "decision": "denied",
-            "decided_by": decided_by,
-            "decided_at": now.isoformat(),
-        }
-
-    async def expire_pending(self) -> int:
-        """
-        Expire all pending approvals that have passed their expiration time.
-
-        Returns:
-            Number of approvals expired
-        """
-        now = datetime.now(UTC)
-
-        result = await self._session.execute(
-            select(Approval)
-            .where(Approval.status == ApprovalStatus.PENDING.value)
-            .where(Approval.expires_at < now)
-        )
-
-        expired_count = 0
-        for approval in result.scalars().all():
-            await self._expire_approval(approval)
-            expired_count += 1
-
-        if expired_count > 0:
-            logger.info("approvals_expired", count=expired_count)
-
-        return expired_count
-
-    async def _expire_approval(self, approval: Approval) -> None:
-        """Mark approval as expired and update order."""
-        now = datetime.now(UTC)
-
-        await self._session.execute(
-            update(Approval)
-            .where(Approval.id == approval.id)
-            .values(
-                status=ApprovalStatus.EXPIRED,
-                decided_at=now,
-            )
-        )
-
-        await self._session.execute(
-            update(Order)
-            .where(Order.id == approval.order_id)
-            .values(status=OrderStatus.EXPIRED)
-        )
-
-        await write_audit_entry(
-            self._session,
-            ActorType.SYSTEM,
-            "gateway",
+        webhook_service = WebhookService(self._session)
+        await webhook_service.trigger_event(
             "approval_decided",
             {
-                "approval_id": str(approval.id),
-                "order_id": str(approval.order_id),
-                "decision": "expired",
+                "approval_id": str(approval_id),
+                "order_id": str(order.id),
+                "agent_id": str(agent.id),
+                "agent_name": agent.name,
+                "decision": "denied",
+                "decided_by": decided_by,
             },
         )
 
-    async def _get_approval(self, approval_id: UUID) -> Approval | None:
-        """Get approval by ID."""
+        return await self.get_approval(approval_id) or {}
+
+    async def expire_pending(self) -> int:
+        """
+        Expire pending approvals that have passed their expiry time.
+
+        Returns the count of expired approvals.
+        """
+        now = datetime.now(UTC)
+
         result = await self._session.execute(
-            select(Approval).where(Approval.id == approval_id)
+            select(Approval, Order)
+            .join(Order, Approval.order_id == Order.id)
+            .where(Approval.status == ApprovalStatus.PENDING)
+            .where(Approval.expires_at < now)
         )
-        return result.scalar_one_or_none()
+        rows = result.all()
 
-    async def _get_order(self, order_id: UUID) -> Order | None:
-        """Get order by ID."""
-        result = await self._session.execute(
-            select(Order).where(Order.id == order_id)
-        )
-        return result.scalar_one_or_none()
+        count = 0
+        for approval, order in rows:
+            await self._session.execute(
+                update(Approval)
+                .where(Approval.id == approval.id)
+                .values(
+                    status=ApprovalStatus.EXPIRED,
+                    decided_at=now,
+                    decided_by="system",
+                    note="Approval expired",
+                )
+            )
 
+            await self._session.execute(
+                update(Order).where(Order.id == order.id).values(status=OrderStatus.EXPIRED)
+            )
 
-class ApprovalExpiryWorker:
-    """Background worker that expires pending approvals."""
+            await write_audit_entry(
+                self._session,
+                ActorType.SYSTEM,
+                "gateway",
+                "approval_decided",
+                {
+                    "approval_id": str(approval.id),
+                    "order_id": str(order.id),
+                    "decision": "expired",
+                },
+            )
 
-    def __init__(self, interval_seconds: int = 10) -> None:
-        """Initialize worker."""
-        self._interval = interval_seconds
-        self._running = False
+            count += 1
 
-    async def start(self) -> None:
-        """Start expiry worker loop."""
-        from gateway.db.session import get_session
+        if count > 0:
+            await self._session.flush()
+            logger.info("approvals_expired", count=count)
 
-        self._running = True
-        logger.info("approval_expiry_worker_started")
+        return count
 
-        while self._running:
-            try:
-                async with get_session() as session:
-                    service = ApprovalService(session)
-                    expired = await service.expire_pending()
-                    if expired > 0:
-                        await session.commit()
-            except Exception:
-                logger.exception("approval_expiry_error")
+    async def _get_approval_or_raise(self, approval_id: UUID) -> Approval:
+        """Get approval or raise ApprovalNotFoundError."""
+        result = await self._session.execute(select(Approval).where(Approval.id == approval_id))
+        approval = result.scalar_one_or_none()
 
-            await asyncio.sleep(self._interval)
+        if approval is None:
+            raise ApprovalNotFoundError(approval_id)
 
-    async def stop(self) -> None:
-        """Stop worker."""
-        self._running = False
-        logger.info("approval_expiry_worker_stopped")
+        return approval
+
+    async def _check_not_decided(self, approval: Approval) -> None:
+        """Check that approval hasn't been decided."""
+        status = approval.status.value if hasattr(approval.status, "value") else approval.status
+        if status != "pending":
+            raise ApprovalAlreadyDecidedError(approval.id, status)
+
+    async def _check_not_expired(self, approval: Approval) -> None:
+        """Check that approval hasn't expired."""
+        if approval.expires_at < datetime.now(UTC):
+            raise ApprovalExpiredError(approval.id)
