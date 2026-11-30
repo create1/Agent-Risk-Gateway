@@ -146,7 +146,7 @@ async def check_redis_connection() -> CheckResult:
         pong = await client.ping()
         info = await client.info("server")
         redis_version = info.get("redis_version", "unknown")
-        await client.aclose()
+        await client.close()
 
         if pong:
             return CheckResult(

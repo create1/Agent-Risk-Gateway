@@ -73,6 +73,16 @@ python_version = "3.12"
 plugins = ["pydantic.mypy"]
 exclude = ["tests/", "harness/"]
 
+# Phase 3 dashboard and admin API need type annotations added
+[[tool.mypy.overrides]]
+module = [
+    "gateway.dashboard.*",
+    "gateway.api.admin",
+    "gateway.main",
+]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"

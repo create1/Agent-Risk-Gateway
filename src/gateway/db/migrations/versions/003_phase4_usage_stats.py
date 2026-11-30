@@ -13,8 +13,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "003_phase4"
-down_revision = "002_phase3_admin_webhooks"
+revision: str = "003_phase4"
+down_revision: str | None = "002_phase3"
 branch_labels = None
 depends_on = None
 

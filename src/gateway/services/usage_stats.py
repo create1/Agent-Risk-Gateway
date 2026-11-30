@@ -64,7 +64,7 @@ class UsageCounters:
     # Last reset timestamp
     period_start: datetime = field(default_factory=lambda: datetime.now(UTC))
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, object]:
         """Convert counters to a dictionary for storage/display."""
         return {
             "orders_checked": self.orders_checked,
@@ -82,7 +82,7 @@ class UsageCounters:
             "period_end": datetime.now(UTC).isoformat(),
         }
 
-    def reset(self) -> dict:
+    def reset(self) -> dict[str, object]:
         """Reset counters and return the final values."""
         final = self.to_dict()
 
@@ -226,7 +226,7 @@ class UsageStatsService:
         async with self._counters_lock:
             self._counters.kill_switch_engaged_count += 1
 
-    async def get_counters(self) -> dict:
+    async def get_counters(self) -> dict[str, object]:
         """Get current counter values.
 
         Returns:
@@ -235,7 +235,7 @@ class UsageStatsService:
         async with self._counters_lock:
             return self._counters.to_dict()
 
-    async def reset_counters(self) -> dict:
+    async def reset_counters(self) -> dict[str, object]:
         """Reset counters and return the final values.
 
         Returns:
