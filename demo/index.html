@@ -111,6 +111,12 @@
     .log li:last-child { border-bottom: 0; }
     ul.rules { margin: 8px 0 0 18px; color: var(--text-secondary); }
     .hidden { display: none; }
+    .chat { display: grid; gap: 8px; max-height: 280px; overflow: auto; margin-bottom: 12px; }
+    .bubble { border-radius: 12px; padding: 8px 12px; max-width: 90%; }
+    .bubble.you { background: #1d3a5f; margin-left: auto; }
+    .bubble.desk { background: #0b0f14; }
+    .composer { display: flex; gap: 8px; }
+    .composer input { flex: 1; }
   </style>
 </head>
 <body>
@@ -119,6 +125,16 @@
     <p>Paper desk. The agent gets a token. The key stays off this page. No exchange order is sent.</p>
   </header>
   <main>
+    <section class="card">
+      <h2>Tell the desk</h2>
+      <p class="muted">Say what to buy. Try “buy 0.001 BTC” or “buy 1 BTC”. Say “engage kill switch” to stop the next order.</p>
+      <div class="chat" id="chat" aria-live="polite"></div>
+      <form class="composer" id="chat-form">
+        <input id="chat-input" placeholder="buy 0.001 BTC" autocomplete="off">
+        <button type="submit">Send</button>
+      </form>
+    </section>
+
     <section class="card" id="setup">
       <h1>Create a paper agent</h1>
       <p class="muted">This agent can ask to buy. The desk decides whether that buy is allowed.</p>
@@ -197,14 +213,17 @@
 
     function load() {
       try {
-        return JSON.parse(sessionStorage.getItem("desk") || "null") || fresh();
+        const saved = JSON.parse(sessionStorage.getItem("desk") || "null") || fresh();
+        if (!saved.chat) saved.chat = [];
+        if (!saved.log) saved.log = [];
+        return saved;
       } catch (err) {
         return fresh();
       }
     }
 
     function fresh() {
-      return { agent: null, killed: false, log: [] };
+      return { agent: null, killed: false, log: [], chat: [] };
     }
 
     function save() {
@@ -255,6 +274,16 @@
           log.appendChild(item);
         });
       }
+      const chat = document.getElementById("chat");
+      chat.textContent = "";
+      const turns = state.chat.length ? state.chat : [{ role: "desk", text: "Tell me what to buy." }];
+      turns.forEach(function (turn) {
+        const bubble = document.createElement("div");
+        bubble.className = "bubble " + (turn.role === "you" ? "you" : "desk");
+        bubble.textContent = turn.text;
+        chat.appendChild(bubble);
+      });
+      chat.scrollTop = chat.scrollHeight;
     }
 
     function show(result, summary, record) {
@@ -290,16 +319,32 @@
       render();
     });
 
-    document.getElementById("send-buy").addEventListener("click", function () {
-      if (!state.agent) {
-        show("deny", "Create a paper agent before sending a buy.", {
-          result: "deny",
-          violations: [{ code: "no_agent", detail: "create an agent first" }]
-        });
-        return;
-      }
-      const symbol = document.getElementById("symbol").value;
-      const amount = Number(document.getElementById("amount").value);
+    function say(role, text) {
+      state.chat.push({ role: role, text: text });
+    }
+
+    function ensureAgent() {
+      if (state.agent) return;
+      state.agent = { name: "example-agent", token: token() };
+      state.log.unshift("Created paper agent example-agent.");
+    }
+
+    function parseTalk(text) {
+      const line = text.toLowerCase().replace(/,/g, "").trim();
+      if (/release|unkill|kill switch off|turn (the )?kill switch off/.test(line)) return { kind: "release" };
+      if (/kill switch|stop trading|^stop$|^kill$/.test(line)) return { kind: "kill" };
+      const match = line.match(/buy\s+([0-9]*\.?[0-9]+)\s*(btc|bitcoin|eth|ethereum|sol|solana)?/);
+      if (!match) return null;
+      const amount = Number(match[1]);
+      const coin = match[2] || "btc";
+      const symbol = /eth/.test(coin) ? "ETH/USD" : /sol/.test(coin) ? "SOL/USD" : "BTC/USD";
+      return { kind: "buy", amount: amount, symbol: symbol };
+    }
+
+    function placeBuy(symbol, amount) {
+      ensureAgent();
+      document.getElementById("symbol").value = symbol;
+      document.getElementById("amount").value = String(amount);
       const notional = amount * PRICE;
       const violations = [];
       if (state.killed) violations.push({ code: "kill_switch", detail: "engaged" });
@@ -334,10 +379,57 @@
       } else {
         summary = "Denied before an order exists. Notional " + money(notional) + ".";
       }
-      state.log.unshift(state.agent.name + " buy " + amount + " " + symbol + " → " + result.replace("_", " "));
+      state.log.unshift(state.agent.name + " buy " + amount + " " + symbol + " → " + result.replaceAll("_", " "));
       save();
       render();
       show(result, summary, record);
+      return summary;
+    }
+
+    document.getElementById("chat-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      const input = document.getElementById("chat-input");
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      say("you", text);
+      const parsed = parseTalk(text);
+      if (!parsed) {
+        say("desk", "Say buy 0.001 BTC, or engage kill switch.");
+        save();
+        render();
+        return;
+      }
+      if (parsed.kind === "kill") {
+        state.killed = true;
+        state.log.unshift("Kill switch engaged.");
+        say("desk", "Kill switch is on. The next buy will be denied.");
+        save();
+        render();
+        return;
+      }
+      if (parsed.kind === "release") {
+        state.killed = false;
+        state.log.unshift("Kill switch released.");
+        say("desk", "Kill switch is off. You can buy again.");
+        save();
+        render();
+        return;
+      }
+      const summary = placeBuy(parsed.symbol, parsed.amount);
+      say("desk", summary);
+      save();
+      render();
+    });
+
+    document.getElementById("send-buy").addEventListener("click", function () {
+      const symbol = document.getElementById("symbol").value;
+      const amount = Number(document.getElementById("amount").value);
+      const summary = placeBuy(symbol, amount);
+      say("you", "buy " + amount + " " + symbol);
+      say("desk", summary);
+      save();
+      render();
     });
 
     document.getElementById("last-price").textContent = money(PRICE);
