@@ -83,16 +83,18 @@ async def export_audit_log(
             else:
                 output = io.StringIO()
                 writer = csv.writer(output)
-                writer.writerow([
-                    entry.seq,
-                    entry.ts.isoformat(),
-                    entry.actor_type.value,
-                    entry.actor_id,
-                    entry.event_type,
-                    json.dumps(entry.payload, separators=(",", ":")),
-                    entry.prev_hash.hex(),
-                    entry.hash.hex(),
-                ])
+                writer.writerow(
+                    [
+                        entry.seq,
+                        entry.ts.isoformat(),
+                        entry.actor_type.value,
+                        entry.actor_id,
+                        entry.event_type,
+                        json.dumps(entry.payload, separators=(",", ":")),
+                        entry.prev_hash.hex(),
+                        entry.hash.hex(),
+                    ]
+                )
                 yield output.getvalue()
 
         offset += batch_size

@@ -103,7 +103,7 @@ async def validate_token(
     if not token.startswith(TOKEN_PREFIX):
         return None
 
-    raw_token = token[len(TOKEN_PREFIX):]
+    raw_token = token[len(TOKEN_PREFIX) :]
     if len(raw_token) < 8:
         return None
 

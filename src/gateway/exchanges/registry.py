@@ -1,17 +1,14 @@
 """Exchange adapter registry."""
 
-from decimal import Decimal
-from uuid import UUID
-
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gateway.db.models import Agent, AgentMode, AgentPolicy, ExchangeAccount
+from gateway.db.models import Agent, AgentPolicy, ExchangeAccount
 from gateway.exchanges.adapter import ExchangeAdapter
 from gateway.exchanges.live import LiveAdapter
 from gateway.exchanges.paper import PaperEngine
 from gateway.logging import get_logger
-from gateway.secrets import SecretsError, get_secrets_provider
+from gateway.secrets import get_secrets_provider
 from gateway.services.policy_loader import load_policy_from_dict
 from gateway.settings import get_settings
 

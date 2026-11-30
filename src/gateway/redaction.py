@@ -1,7 +1,8 @@
 """Redaction filter for secrets in logs and responses."""
 
 import re
-from typing import Any, Callable, MutableMapping
+from collections.abc import Callable, MutableMapping
+from typing import Any
 
 _REDACTED = "[REDACTED]"
 
@@ -18,9 +19,21 @@ _SECRET_PATTERNS = [
 ]
 
 _SENSITIVE_KEYS = {
-    "password", "passwd", "pwd", "secret", "api_key", "apikey",
-    "api-key", "token", "auth", "authorization", "credential",
-    "private_key", "privatekey", "secret_key", "secretkey",
+    "password",
+    "passwd",
+    "pwd",
+    "secret",
+    "api_key",
+    "apikey",
+    "api-key",
+    "token",
+    "auth",
+    "authorization",
+    "credential",
+    "private_key",
+    "privatekey",
+    "secret_key",
+    "secretkey",
 }
 
 
@@ -216,7 +229,9 @@ class RedactingMiddleware:
                 headers = message.get("headers", [])
                 redacted_headers = []
                 for name, value in headers:
-                    name_str = name.decode("utf-8").lower() if isinstance(name, bytes) else name.lower()
+                    name_str = (
+                        name.decode("utf-8").lower() if isinstance(name, bytes) else name.lower()
+                    )
                     if any(s in name_str for s in _SENSITIVE_KEYS):
                         redacted_headers.append((name, b"[REDACTED]"))
                     else:

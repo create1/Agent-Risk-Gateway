@@ -1,16 +1,14 @@
 """Unit tests for StateService."""
 
-import time
-from datetime import UTC, date, datetime
+from datetime import date
 from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock, patch
-from uuid import UUID, uuid4
+from uuid import uuid4
 
-import pytest
 import pytest_asyncio
 import redis.asyncio as redis
 
-from gateway.db.models import AgentMode, Order, OrderStatus, Position
+from gateway.db.models import AgentMode
 from gateway.services.state import StateService
 
 
@@ -53,32 +51,32 @@ class TestStateService:
         # Set up the mock to return different results for different calls
         # Order: daily_notional, daily_pnl, open_orders, orders_last_minute, position, allocation
         results = []
-        
+
         # daily_notional
         r1 = MagicMock()
         r1.scalar_one_or_none.return_value = Decimal("1000")
         results.append(r1)
-        
+
         # daily_pnl
         r2 = MagicMock()
         r2.scalar_one_or_none.return_value = Decimal("-50")
         results.append(r2)
-        
+
         # open_orders
         r3 = MagicMock()
         r3.scalar_one.return_value = 3
         results.append(r3)
-        
+
         # orders_last_minute (falls through to postgres)
         r4 = MagicMock()
         r4.scalar_one.return_value = 2
         results.append(r4)
-        
+
         # position
         r5 = MagicMock()
         r5.scalar_one_or_none.return_value = None
         results.append(r5)
-        
+
         # allocation
         r6 = MagicMock()
         r6.scalar_one_or_none.return_value = Decimal("800")
@@ -104,13 +102,24 @@ class TestStateService:
         """Test get_agent_state calls all helper methods."""
         agent_id = uuid4()
 
-        with patch.object(service_no_redis, "_get_daily_notional", new_callable=AsyncMock) as mock_notional, \
-             patch.object(service_no_redis, "_get_daily_realized_pnl", new_callable=AsyncMock) as mock_pnl, \
-             patch.object(service_no_redis, "_get_open_order_count", new_callable=AsyncMock) as mock_open, \
-             patch.object(service_no_redis, "_get_orders_last_minute", new_callable=AsyncMock) as mock_rate, \
-             patch.object(service_no_redis, "_get_position", new_callable=AsyncMock) as mock_pos, \
-             patch.object(service_no_redis, "_get_allocation_used", new_callable=AsyncMock) as mock_alloc:
-
+        with (
+            patch.object(
+                service_no_redis, "_get_daily_notional", new_callable=AsyncMock
+            ) as mock_notional,
+            patch.object(
+                service_no_redis, "_get_daily_realized_pnl", new_callable=AsyncMock
+            ) as mock_pnl,
+            patch.object(
+                service_no_redis, "_get_open_order_count", new_callable=AsyncMock
+            ) as mock_open,
+            patch.object(
+                service_no_redis, "_get_orders_last_minute", new_callable=AsyncMock
+            ) as mock_rate,
+            patch.object(service_no_redis, "_get_position", new_callable=AsyncMock) as mock_pos,
+            patch.object(
+                service_no_redis, "_get_allocation_used", new_callable=AsyncMock
+            ) as mock_alloc,
+        ):
             mock_notional.return_value = Decimal("1000")
             mock_pnl.return_value = Decimal("-50")
             mock_open.return_value = 3
@@ -229,7 +238,9 @@ class TestStateService:
         mock_redis.zremrangebyscore.assert_called_once()
         mock_redis.zcard.assert_called_once()
 
-    async def test_get_orders_last_minute_redis_error_fallback(self, service_with_redis, mock_session, mock_redis):
+    async def test_get_orders_last_minute_redis_error_fallback(
+        self, service_with_redis, mock_session, mock_redis
+    ):
         """Test _get_orders_last_minute falls back to Postgres on Redis error."""
         agent_id = str(uuid4())
 
@@ -282,9 +293,7 @@ class TestStateService:
         mock_result.scalar_one_or_none.return_value = mock_position
         mock_session.execute.return_value = mock_result
 
-        result = await service_no_redis._get_position(
-            agent_id, AgentMode.PAPER, "BTC/USD", today
-        )
+        result = await service_no_redis._get_position(agent_id, AgentMode.PAPER, "BTC/USD", today)
 
         assert result["qty"] == Decimal("1.5")
         assert result["avg_cost"] == Decimal("50000")
@@ -299,9 +308,7 @@ class TestStateService:
         mock_result.scalar_one_or_none.return_value = None
         mock_session.execute.return_value = mock_result
 
-        result = await service_no_redis._get_position(
-            agent_id, AgentMode.PAPER, "BTC/USD", today
-        )
+        result = await service_no_redis._get_position(agent_id, AgentMode.PAPER, "BTC/USD", today)
 
         assert result["qty"] == Decimal("0")
         assert result["notional_usd"] == Decimal("0")

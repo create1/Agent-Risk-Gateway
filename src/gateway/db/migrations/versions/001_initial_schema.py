@@ -60,9 +60,7 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("agent_id", "version", name="uq_agent_policy_version"),
     )
-    op.create_index(
-        "ix_agent_policies_agent_version", "agent_policies", ["agent_id", "version"]
-    )
+    op.create_index("ix_agent_policies_agent_version", "agent_policies", ["agent_id", "version"])
 
     # Create agent_tokens table
     op.create_table(
@@ -223,9 +221,7 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("agent_id", "mode", "symbol", "day", name="uq_position"),
     )
-    op.create_index(
-        "ix_positions_agent_mode_day", "positions", ["agent_id", "mode", "day"]
-    )
+    op.create_index("ix_positions_agent_mode_day", "positions", ["agent_id", "mode", "day"])
 
     # Create paper_balances table
     op.create_table(

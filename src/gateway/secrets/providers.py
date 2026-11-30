@@ -1,6 +1,5 @@
 """Secrets providers: OpenBao and encrypted file."""
 
-import base64
 import json
 import os
 from abc import ABC, abstractmethod
@@ -159,9 +158,7 @@ class OpenBaoProvider(SecretsProvider):
             )
 
         except httpx.HTTPStatusError as e:
-            raise SecretsError(
-                f"Failed to retrieve {secret_ref}: {e.response.status_code}"
-            ) from e
+            raise SecretsError(f"Failed to retrieve {secret_ref}: {e.response.status_code}") from e
         except KeyError as e:
             raise SecretsError(f"Invalid secret structure at {secret_ref}: {e}") from e
         except Exception as e:

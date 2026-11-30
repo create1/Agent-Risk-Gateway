@@ -10,15 +10,15 @@ These tests verify the complete order pipeline with real services:
 6. ≥90% line coverage on services/ and policy/ (measured separately)
 """
 
+from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import AsyncGenerator
 from uuid import uuid4
 
 import pytest
 import pytest_asyncio
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from gateway.auth.tokens import TokenInfo, generate_token
 from gateway.db.models import (
@@ -30,7 +30,6 @@ from gateway.db.models import (
     AuditLog,
     Decision,
     ExchangeAccount,
-    Order,
     PaperBalance,
 )
 from gateway.exchanges.paper import PaperEngine
@@ -49,8 +48,7 @@ async def e2e_engine():
     import os
 
     db_url = os.environ.get(
-        "DATABASE_URL",
-        "postgresql+asyncpg://gateway:gateway_dev@localhost:5432/gateway"
+        "DATABASE_URL", "postgresql+asyncpg://gateway:gateway_dev@localhost:5432/gateway"
     )
 
     engine = create_async_engine(db_url, echo=False)
@@ -229,7 +227,10 @@ class TestPhase1Gate:
             )
             decisions = result.scalars().all()
             assert len(decisions) >= 1
-            assert any((d.result.value if hasattr(d.result, "value") else str(d.result)) == "allow" for d in decisions)
+            assert any(
+                (d.result.value if hasattr(d.result, "value") else str(d.result)) == "allow"
+                for d in decisions
+            )
 
             result = await e2e_session.execute(
                 select(AuditLog).where(
@@ -432,7 +433,7 @@ class TestPhase1Gate:
                 client_order_id=f"e2e-audit-{uuid4().hex[:8]}",
             )
 
-            response = await service.submit_order(token_info, request)
+            await service.submit_order(token_info, request)
             await e2e_session.commit()
 
             result = await e2e_session.execute(
@@ -442,13 +443,19 @@ class TestPhase1Gate:
             assert len(decisions) >= 1
 
             last_decision = decisions[-1]
-            last_decision_result = last_decision.result.value if hasattr(last_decision.result, "value") else str(last_decision.result)
+            last_decision_result = (
+                last_decision.result.value
+                if hasattr(last_decision.result, "value")
+                else str(last_decision.result)
+            )
             assert last_decision_result == "allow"
 
             result = await e2e_session.execute(
-                select(AuditLog).where(
+                select(AuditLog)
+                .where(
                     AuditLog.actor_id == str(token_info.agent_id),
-                ).order_by(AuditLog.seq.desc())
+                )
+                .order_by(AuditLog.seq.desc())
             )
             audits = result.scalars().all()
             assert len(audits) >= 1
@@ -504,7 +511,9 @@ class TestAuditVerification:
 class TestAllViolationCodes:
     """Test that each violation rule returns the correct code."""
 
-    async def test_all_violation_codes_in_opa(self, e2e_session: AsyncSession, opa_client: OPAClient):
+    async def test_all_violation_codes_in_opa(
+        self, e2e_session: AsyncSession, opa_client: OPAClient
+    ):
         """Verify all expected violation codes are testable."""
         expected_codes = [
             "symbol_not_allowed",
@@ -522,4 +531,4 @@ class TestAllViolationCodes:
             "trading_hours",
         ]
 
-        pass
+        assert expected_codes

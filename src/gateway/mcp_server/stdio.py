@@ -55,17 +55,100 @@ async def handle_message(message: dict[str, Any]) -> dict[str, Any]:
 
     if method == "tools/list":
         tools = [
-            {"name": "get_status", "description": "Get agent status", "inputSchema": {"type": "object", "properties": {}}},
-            {"name": "get_policy", "description": "Get agent policy", "inputSchema": {"type": "object", "properties": {}}},
-            {"name": "get_balances", "description": "Get agent balances", "inputSchema": {"type": "object", "properties": {}}},
-            {"name": "get_ticker", "description": "Get ticker for a symbol", "inputSchema": {"type": "object", "properties": {"symbol": {"type": "string"}}, "required": ["symbol"]}},
-            {"name": "get_order_book", "description": "Get order book", "inputSchema": {"type": "object", "properties": {"symbol": {"type": "string"}, "depth": {"type": "integer"}}, "required": ["symbol"]}},
-            {"name": "get_ohlcv", "description": "Get OHLCV candles", "inputSchema": {"type": "object", "properties": {"symbol": {"type": "string"}, "timeframe": {"type": "string"}, "limit": {"type": "integer"}}, "required": ["symbol"]}},
-            {"name": "place_order", "description": "Place a trading order", "inputSchema": {"type": "object", "properties": {"symbol": {"type": "string"}, "side": {"type": "string"}, "type": {"type": "string"}, "amount": {"type": "string"}, "price": {"type": "string"}, "reason": {"type": "string"}, "client_order_id": {"type": "string"}}, "required": ["symbol", "side", "type", "amount", "reason"]}},
-            {"name": "cancel_order", "description": "Cancel an order", "inputSchema": {"type": "object", "properties": {"order_id": {"type": "string"}}, "required": ["order_id"]}},
-            {"name": "cancel_all_orders", "description": "Cancel all orders", "inputSchema": {"type": "object", "properties": {"symbol": {"type": "string"}}}},
-            {"name": "get_order", "description": "Get order details", "inputSchema": {"type": "object", "properties": {"order_id": {"type": "string"}}, "required": ["order_id"]}},
-            {"name": "list_orders", "description": "List orders", "inputSchema": {"type": "object", "properties": {"status": {"type": "string"}, "limit": {"type": "integer"}}}},
+            {
+                "name": "get_status",
+                "description": "Get agent status",
+                "inputSchema": {"type": "object", "properties": {}},
+            },
+            {
+                "name": "get_policy",
+                "description": "Get agent policy",
+                "inputSchema": {"type": "object", "properties": {}},
+            },
+            {
+                "name": "get_balances",
+                "description": "Get agent balances",
+                "inputSchema": {"type": "object", "properties": {}},
+            },
+            {
+                "name": "get_ticker",
+                "description": "Get ticker for a symbol",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {"symbol": {"type": "string"}},
+                    "required": ["symbol"],
+                },
+            },
+            {
+                "name": "get_order_book",
+                "description": "Get order book",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {"symbol": {"type": "string"}, "depth": {"type": "integer"}},
+                    "required": ["symbol"],
+                },
+            },
+            {
+                "name": "get_ohlcv",
+                "description": "Get OHLCV candles",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "symbol": {"type": "string"},
+                        "timeframe": {"type": "string"},
+                        "limit": {"type": "integer"},
+                    },
+                    "required": ["symbol"],
+                },
+            },
+            {
+                "name": "place_order",
+                "description": "Place a trading order",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "symbol": {"type": "string"},
+                        "side": {"type": "string"},
+                        "type": {"type": "string"},
+                        "amount": {"type": "string"},
+                        "price": {"type": "string"},
+                        "reason": {"type": "string"},
+                        "client_order_id": {"type": "string"},
+                    },
+                    "required": ["symbol", "side", "type", "amount", "reason"],
+                },
+            },
+            {
+                "name": "cancel_order",
+                "description": "Cancel an order",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {"order_id": {"type": "string"}},
+                    "required": ["order_id"],
+                },
+            },
+            {
+                "name": "cancel_all_orders",
+                "description": "Cancel all orders",
+                "inputSchema": {"type": "object", "properties": {"symbol": {"type": "string"}}},
+            },
+            {
+                "name": "get_order",
+                "description": "Get order details",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {"order_id": {"type": "string"}},
+                    "required": ["order_id"],
+                },
+            },
+            {
+                "name": "list_orders",
+                "description": "List orders",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {"status": {"type": "string"}, "limit": {"type": "integer"}},
+                },
+            },
         ]
         return {
             "jsonrpc": "2.0",

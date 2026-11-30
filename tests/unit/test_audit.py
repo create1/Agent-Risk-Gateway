@@ -5,17 +5,17 @@ They are skipped when running against SQLite.
 """
 
 import pytest
-import pytest_asyncio
 from sqlalchemy import text
 
-from gateway.audit.writer import AuditWriter, write_audit_entry, GENESIS_HASH
 from gateway.audit.verifier import verify_audit_chain
-from gateway.db.models import ActorType, AuditLog
+from gateway.audit.writer import GENESIS_HASH, write_audit_entry
+from gateway.db.models import ActorType
 
 
 def _using_sqlite():
     try:
         from gateway.db.session import DATABASE_URL
+
         return "sqlite" in DATABASE_URL
     except Exception:
         return True
@@ -164,7 +164,9 @@ class TestAuditVerifier:
         await db_session.flush()
 
         await db_session.execute(
-            text("UPDATE audit_log SET prev_hash = x'0000000000000000000000000000000000000000000000000000000000000001' WHERE seq = 2")
+            text(
+                "UPDATE audit_log SET prev_hash = x'0000000000000000000000000000000000000000000000000000000000000001' WHERE seq = 2"
+            )
         )
         await db_session.commit()
 

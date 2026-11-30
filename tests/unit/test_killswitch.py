@@ -1,14 +1,11 @@
 """Unit tests for KillSwitchService."""
 
-from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
-import pytest
 import pytest_asyncio
 import redis.asyncio as redis
 
-from gateway.db.models import KillSwitch, KillSwitchScope
 from gateway.services.killswitch import KillSwitchService
 
 
@@ -146,7 +143,9 @@ class TestKillSwitchService:
         assert engaged is False
         assert reason is None
 
-    async def test_check_global_redis_empty_fallback(self, service_with_redis, mock_session, mock_redis):
+    async def test_check_global_redis_empty_fallback(
+        self, service_with_redis, mock_session, mock_redis
+    ):
         """Test _check_global falls back to Postgres when Redis returns empty."""
         mock_redis.hgetall.return_value = {}
 
@@ -159,7 +158,9 @@ class TestKillSwitchService:
         assert engaged is False
         assert reason is None
 
-    async def test_check_global_redis_error_fallback(self, service_with_redis, mock_session, mock_redis):
+    async def test_check_global_redis_error_fallback(
+        self, service_with_redis, mock_session, mock_redis
+    ):
         """Test _check_global falls back to Postgres on Redis error."""
         mock_redis.hgetall.side_effect = redis.RedisError("Connection failed")
 
@@ -182,7 +183,9 @@ class TestKillSwitchService:
         assert reason == "Agent stopped"
         mock_redis.hgetall.assert_called_once_with(f"killswitch:agent:{agent_id}")
 
-    async def test_check_agent_redis_error_fallback(self, service_with_redis, mock_session, mock_redis):
+    async def test_check_agent_redis_error_fallback(
+        self, service_with_redis, mock_session, mock_redis
+    ):
         """Test _check_agent falls back to Postgres on Redis error."""
         agent_id = uuid4()
         mock_redis.hgetall.side_effect = redis.RedisError("Connection failed")
@@ -254,7 +257,9 @@ class TestKillSwitchService:
         assert mock_session.execute.call_count >= 2
 
     @patch("gateway.services.killswitch.write_audit_entry", new_callable=AsyncMock)
-    async def test_engage_updates_redis(self, mock_audit, service_with_redis, mock_session, mock_redis):
+    async def test_engage_updates_redis(
+        self, mock_audit, service_with_redis, mock_session, mock_redis
+    ):
         """Test engage updates Redis cache."""
         mock_session.execute.return_value = MagicMock()
 
@@ -270,7 +275,9 @@ class TestKillSwitchService:
         )
 
     @patch("gateway.services.killswitch.write_audit_entry", new_callable=AsyncMock)
-    async def test_engage_redis_error_continues(self, mock_audit, service_with_redis, mock_session, mock_redis):
+    async def test_engage_redis_error_continues(
+        self, mock_audit, service_with_redis, mock_session, mock_redis
+    ):
         """Test engage continues even if Redis fails."""
         mock_session.execute.return_value = MagicMock()
         mock_redis.hset.side_effect = redis.RedisError("Connection failed")
@@ -297,6 +304,7 @@ class TestKillSwitchService:
         # Check audit was called with SYSTEM actor type
         audit_call = mock_audit.call_args
         from gateway.db.models import ActorType
+
         assert audit_call[0][1] == ActorType.SYSTEM
 
     # Tests for release
@@ -332,7 +340,9 @@ class TestKillSwitchService:
         assert result is True
 
     @patch("gateway.services.killswitch.write_audit_entry", new_callable=AsyncMock)
-    async def test_release_updates_redis(self, mock_audit, service_with_redis, mock_session, mock_redis):
+    async def test_release_updates_redis(
+        self, mock_audit, service_with_redis, mock_session, mock_redis
+    ):
         """Test release updates Redis cache."""
         mock_session.execute.return_value = MagicMock()
 
@@ -348,7 +358,9 @@ class TestKillSwitchService:
         )
 
     @patch("gateway.services.killswitch.write_audit_entry", new_callable=AsyncMock)
-    async def test_release_agent_redis(self, mock_audit, service_with_redis, mock_session, mock_redis):
+    async def test_release_agent_redis(
+        self, mock_audit, service_with_redis, mock_session, mock_redis
+    ):
         """Test release updates agent-specific Redis key."""
         agent_id = uuid4()
         mock_session.execute.return_value = MagicMock()
@@ -365,7 +377,9 @@ class TestKillSwitchService:
         )
 
     @patch("gateway.services.killswitch.write_audit_entry", new_callable=AsyncMock)
-    async def test_release_redis_error_continues(self, mock_audit, service_with_redis, mock_session, mock_redis):
+    async def test_release_redis_error_continues(
+        self, mock_audit, service_with_redis, mock_session, mock_redis
+    ):
         """Test release continues even if Redis fails."""
         mock_session.execute.return_value = MagicMock()
         mock_redis.hset.side_effect = redis.RedisError("Connection failed")
@@ -380,7 +394,9 @@ class TestKillSwitchService:
 
     # Tests for check_postgres_authoritative
 
-    async def test_check_postgres_authoritative_global_engaged(self, service_no_redis, mock_session):
+    async def test_check_postgres_authoritative_global_engaged(
+        self, service_no_redis, mock_session
+    ):
         """Test check_postgres_authoritative returns True when global engaged."""
         mock_row = MagicMock()
         mock_row.engaged = True
@@ -425,7 +441,9 @@ class TestKillSwitchService:
         assert engaged is False
         assert reason is None
 
-    async def test_check_postgres_authoritative_skips_redis(self, service_with_redis, mock_session, mock_redis):
+    async def test_check_postgres_authoritative_skips_redis(
+        self, service_with_redis, mock_session, mock_redis
+    ):
         """Test check_postgres_authoritative does NOT use Redis."""
         mock_result = MagicMock()
         mock_result.scalar_one_or_none.return_value = None

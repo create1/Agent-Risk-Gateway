@@ -1,27 +1,23 @@
 """Security tests for agent isolation - agents cannot access admin routes."""
 
-import pytest
-import pytest_asyncio
-from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
+import pytest_asyncio
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from gateway.auth.tokens import create_token, generate_token
-from gateway.db.models import Agent, AgentMode, AgentStatus, AgentToken
+from gateway.auth.tokens import create_token
+from gateway.db.models import Agent, AgentMode, AgentStatus
 
 
 @pytest_asyncio.fixture
 async def test_engine():
     """Create a test database connection."""
     import os
-    
+
     db_url = os.environ.get(
-        "DATABASE_URL",
-        "postgresql+asyncpg://gateway:gateway_dev@localhost:5432/gateway"
+        "DATABASE_URL", "postgresql+asyncpg://gateway:gateway_dev@localhost:5432/gateway"
     )
-    
+
     engine = create_async_engine(db_url, echo=False)
     yield engine
     await engine.dispose()
@@ -44,7 +40,7 @@ async def test_agent(test_session: AsyncSession):
     """Create a test agent with token."""
     agent_id = uuid4()
     agent_name = f"test-agent-{agent_id.hex[:8]}"
-    
+
     agent = Agent(
         id=agent_id,
         name=agent_name,
@@ -54,14 +50,14 @@ async def test_agent(test_session: AsyncSession):
     )
     test_session.add(agent)
     await test_session.commit()
-    
+
     plaintext_token, token_record = await create_token(
         test_session,
         agent_id,
         ["read", "trade"],
     )
     await test_session.commit()
-    
+
     return agent, plaintext_token
 
 
@@ -71,71 +67,71 @@ class TestAgentCannotAccessAdminRoutes:
     async def test_agent_token_cannot_list_all_agents(self, test_agent):
         """Agent token should not be able to list all agents via admin API."""
         from fastapi.testclient import TestClient
+
         from gateway.main import app
-        
+
         agent, token = test_agent
-        
+
         with TestClient(app) as client:
-            response = client.get(
-                "/v1/admin/agents",
-                headers={"Authorization": f"Bearer {token}"}
-            )
-            
+            response = client.get("/v1/admin/agents", headers={"Authorization": f"Bearer {token}"})
+
             assert response.status_code == 401
 
     async def test_agent_token_cannot_engage_global_kill(self, test_agent):
         """Agent token should not be able to engage global kill switch."""
         from fastapi.testclient import TestClient
+
         from gateway.main import app
-        
+
         agent, token = test_agent
-        
+
         with TestClient(app) as client:
             response = client.post(
                 "/v1/admin/kill/global",
                 headers={"Authorization": f"Bearer {token}"},
-                json={"reason": "malicious attempt"}
+                json={"reason": "malicious attempt"},
             )
-            
+
             assert response.status_code == 401
 
     async def test_agent_token_cannot_list_approvals(self, test_agent):
         """Agent token should not be able to list pending approvals."""
         from fastapi.testclient import TestClient
+
         from gateway.main import app
-        
+
         agent, token = test_agent
-        
+
         with TestClient(app) as client:
             response = client.get(
-                "/v1/admin/approvals",
-                headers={"Authorization": f"Bearer {token}"}
+                "/v1/admin/approvals", headers={"Authorization": f"Bearer {token}"}
             )
-            
+
             assert response.status_code == 401
 
     async def test_agent_token_cannot_export_audit(self, test_agent):
         """Agent token should not be able to export audit log."""
         from fastapi.testclient import TestClient
+
         from gateway.main import app
-        
+
         agent, token = test_agent
-        
+
         with TestClient(app) as client:
             response = client.get(
-                "/v1/admin/audit/export",
-                headers={"Authorization": f"Bearer {token}"}
+                "/v1/admin/audit/export", headers={"Authorization": f"Bearer {token}"}
             )
-            
+
             assert response.status_code == 401
 
     async def test_agent_token_cannot_create_webhook(self, test_agent):
         """Agent token should not be able to create webhooks."""
         from fastapi.testclient import TestClient
+
         from gateway.main import app
-        
+
         agent, token = test_agent
-        
+
         with TestClient(app) as client:
             response = client.post(
                 "/v1/admin/webhooks",
@@ -143,10 +139,10 @@ class TestAgentCannotAccessAdminRoutes:
                 json={
                     "name": "malicious",
                     "url": "https://evil.com/webhook",
-                    "events": ["approval_requested"]
-                }
+                    "events": ["approval_requested"],
+                },
             )
-            
+
             assert response.status_code == 401
 
 
@@ -164,7 +160,7 @@ class TestAgentIsolation:
             policy_version=0,
         )
         test_session.add(agent_a)
-        
+
         agent_b_id = uuid4()
         agent_b = Agent(
             id=agent_b_id,
@@ -174,14 +170,14 @@ class TestAgentIsolation:
             policy_version=0,
         )
         test_session.add(agent_b)
-        
+
         await test_session.commit()
-        
+
         _, token_a = await create_token(test_session, agent_a_id, ["read", "trade"])
         _, token_b = await create_token(test_session, agent_b_id, ["read", "trade"])
-        
+
         await test_session.commit()
-        
+
         pass
 
 
@@ -191,21 +187,22 @@ class TestNoAdminEscalation:
     async def test_agent_token_format_differs_from_admin_session(self, test_agent):
         """Agent tokens should have a different format than admin sessions."""
         agent, token = test_agent
-        
+
         assert token.startswith("gw_")
-        
+
         from gateway.auth.admin import generate_session_token
+
         session_token, _ = generate_session_token()
-        
+
         assert not session_token.startswith("gw_")
 
     async def test_admin_session_cannot_be_used_as_agent_token(self, test_session: AsyncSession):
         """Admin session tokens should not work as agent tokens."""
         from gateway.auth.admin import generate_session_token
         from gateway.auth.tokens import validate_token
-        
+
         session_token, _ = generate_session_token()
-        
+
         result = await validate_token(test_session, session_token)
-        
+
         assert result is None
