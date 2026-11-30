@@ -157,7 +157,9 @@ class OAuthValidator:
         except jwt.exceptions.ExpiredSignatureError as e:
             raise OAuthError("token_expired", "Token has expired") from e
         except jwt.exceptions.InvalidIssuerError as e:
-            raise OAuthError("invalid_issuer", f"Invalid issuer, expected: {self._config.issuer}") from e
+            raise OAuthError(
+                "invalid_issuer", f"Invalid issuer, expected: {self._config.issuer}"
+            ) from e
         except jwt.exceptions.InvalidAudienceError as e:
             raise OAuthError(
                 "invalid_audience", f"Invalid audience, expected: {self._config.audience}"

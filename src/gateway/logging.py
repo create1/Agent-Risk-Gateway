@@ -62,9 +62,7 @@ def configure_logging(level: LogLevel | None = None, json_output: bool | None = 
 
     structlog.configure(
         processors=processors,
-        wrapper_class=structlog.make_filtering_bound_logger(
-            getattr(logging, log_level.value)
-        ),
+        wrapper_class=structlog.make_filtering_bound_logger(getattr(logging, log_level.value)),
         context_class=dict,
         logger_factory=structlog.PrintLoggerFactory(file=sys.stderr),
         cache_logger_on_first_use=True,

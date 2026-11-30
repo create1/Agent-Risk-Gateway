@@ -1,6 +1,5 @@
 """Tests for live exchange adapter using recorded fixtures."""
 
-from datetime import UTC, datetime
 from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -25,7 +24,6 @@ from tests.fixtures.kraken_responses import (
     OHLCV,
     ORDER_BOOK_BTC_USD,
     TICKER_BTC_USD,
-    TICKER_ETH_USD,
 )
 
 

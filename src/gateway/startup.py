@@ -1,6 +1,5 @@
 """Gateway startup checks."""
 
-import sys
 from dataclasses import dataclass
 
 from sqlalchemy import select

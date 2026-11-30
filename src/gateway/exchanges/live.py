@@ -53,7 +53,9 @@ class LiveAdapter(ExchangeAdapter):
             sandbox: Whether to use sandbox/testnet mode
         """
         if exchange_id not in SUPPORTED_EXCHANGES:
-            raise ValueError(f"Unsupported exchange: {exchange_id}. Supported: {SUPPORTED_EXCHANGES}")
+            raise ValueError(
+                f"Unsupported exchange: {exchange_id}. Supported: {SUPPORTED_EXCHANGES}"
+            )
 
         self._exchange_id = exchange_id
         self._sandbox = sandbox
@@ -100,8 +102,12 @@ class LiveAdapter(ExchangeAdapter):
                     precision_amount=precision.get("amount", 8),
                     precision_price=precision.get("price", 8),
                     min_amount=Decimal(str(amount_limits.get("min", 0) or 0)),
-                    max_amount=Decimal(str(amount_limits.get("max", 0))) if amount_limits.get("max") else None,
-                    min_notional=Decimal(str(cost_limits.get("min", 0) or 0)) if cost_limits.get("min") else None,
+                    max_amount=Decimal(str(amount_limits.get("max", 0)))
+                    if amount_limits.get("max")
+                    else None,
+                    min_notional=Decimal(str(cost_limits.get("min", 0) or 0))
+                    if cost_limits.get("min")
+                    else None,
                 )
 
         return self._markets
@@ -121,7 +127,9 @@ class LiveAdapter(ExchangeAdapter):
                 bid=Decimal(str(ticker["bid"])) if ticker.get("bid") else Decimal("0"),
                 ask=Decimal(str(ticker["ask"])) if ticker.get("ask") else Decimal("0"),
                 last=Decimal(str(ticker["last"])) if ticker.get("last") else Decimal("0"),
-                timestamp=datetime.fromtimestamp(ticker["timestamp"] / 1000, tz=UTC) if ticker.get("timestamp") else datetime.now(UTC),
+                timestamp=datetime.fromtimestamp(ticker["timestamp"] / 1000, tz=UTC)
+                if ticker.get("timestamp")
+                else datetime.now(UTC),
             )
         except ccxt.BadSymbol as e:
             raise InvalidOrderError(f"Unknown symbol: {symbol}") from e
@@ -137,9 +145,17 @@ class LiveAdapter(ExchangeAdapter):
             ob = await self._client.fetch_order_book(symbol, limit)
             return OrderBook(
                 symbol=symbol,
-                bids=[OrderBookLevel(Decimal(str(level[0])), Decimal(str(level[1]))) for level in ob.get("bids", [])],
-                asks=[OrderBookLevel(Decimal(str(level[0])), Decimal(str(level[1]))) for level in ob.get("asks", [])],
-                timestamp=datetime.fromtimestamp(ob["timestamp"] / 1000, tz=UTC) if ob.get("timestamp") else datetime.now(UTC),
+                bids=[
+                    OrderBookLevel(Decimal(str(level[0])), Decimal(str(level[1])))
+                    for level in ob.get("bids", [])
+                ],
+                asks=[
+                    OrderBookLevel(Decimal(str(level[0])), Decimal(str(level[1])))
+                    for level in ob.get("asks", [])
+                ],
+                timestamp=datetime.fromtimestamp(ob["timestamp"] / 1000, tz=UTC)
+                if ob.get("timestamp")
+                else datetime.now(UTC),
             )
         except ccxt.BadSymbol as e:
             raise InvalidOrderError(f"Unknown symbol: {symbol}") from e
@@ -209,9 +225,15 @@ class LiveAdapter(ExchangeAdapter):
                 status=self._map_status(order.get("status", "open")),
                 filled_amount=Decimal(str(order.get("filled", 0))),
                 avg_fill_price=Decimal(str(order["average"])) if order.get("average") else None,
-                fee=Decimal(str(order["fee"]["cost"])) if order.get("fee") and order["fee"].get("cost") else Decimal("0"),
-                fee_currency=order["fee"]["currency"] if order.get("fee") and order["fee"].get("currency") else "",
-                timestamp=datetime.fromtimestamp(order["timestamp"] / 1000, tz=UTC) if order.get("timestamp") else datetime.now(UTC),
+                fee=Decimal(str(order["fee"]["cost"]))
+                if order.get("fee") and order["fee"].get("cost")
+                else Decimal("0"),
+                fee_currency=order["fee"]["currency"]
+                if order.get("fee") and order["fee"].get("currency")
+                else "",
+                timestamp=datetime.fromtimestamp(order["timestamp"] / 1000, tz=UTC)
+                if order.get("timestamp")
+                else datetime.now(UTC),
             )
 
         except ccxt.BadSymbol as e:
@@ -315,9 +337,15 @@ class LiveAdapter(ExchangeAdapter):
                     side=t["side"],
                     amount=Decimal(str(t["amount"])),
                     price=Decimal(str(t["price"])),
-                    fee=Decimal(str(t["fee"]["cost"])) if t.get("fee") and t["fee"].get("cost") else Decimal("0"),
-                    fee_currency=t["fee"]["currency"] if t.get("fee") and t["fee"].get("currency") else "",
-                    timestamp=datetime.fromtimestamp(t["timestamp"] / 1000, tz=UTC) if t.get("timestamp") else datetime.now(UTC),
+                    fee=Decimal(str(t["fee"]["cost"]))
+                    if t.get("fee") and t["fee"].get("cost")
+                    else Decimal("0"),
+                    fee_currency=t["fee"]["currency"]
+                    if t.get("fee") and t["fee"].get("currency")
+                    else "",
+                    timestamp=datetime.fromtimestamp(t["timestamp"] / 1000, tz=UTC)
+                    if t.get("timestamp")
+                    else datetime.now(UTC),
                 )
                 for t in trades
             ]
@@ -398,17 +426,25 @@ class LiveAdapter(ExchangeAdapter):
         trades = []
         if order.get("trades"):
             for t in order["trades"]:
-                trades.append(TradeInfo(
-                    trade_id=t.get("id", ""),
-                    order_id=order["id"],
-                    symbol=t.get("symbol", order["symbol"]),
-                    side=t.get("side", order["side"]),
-                    amount=Decimal(str(t.get("amount", 0))),
-                    price=Decimal(str(t.get("price", 0))),
-                    fee=Decimal(str(t["fee"]["cost"])) if t.get("fee") and t["fee"].get("cost") else Decimal("0"),
-                    fee_currency=t["fee"]["currency"] if t.get("fee") and t["fee"].get("currency") else "",
-                    timestamp=datetime.fromtimestamp(t["timestamp"] / 1000, tz=UTC) if t.get("timestamp") else datetime.now(UTC),
-                ))
+                trades.append(
+                    TradeInfo(
+                        trade_id=t.get("id", ""),
+                        order_id=order["id"],
+                        symbol=t.get("symbol", order["symbol"]),
+                        side=t.get("side", order["side"]),
+                        amount=Decimal(str(t.get("amount", 0))),
+                        price=Decimal(str(t.get("price", 0))),
+                        fee=Decimal(str(t["fee"]["cost"]))
+                        if t.get("fee") and t["fee"].get("cost")
+                        else Decimal("0"),
+                        fee_currency=t["fee"]["currency"]
+                        if t.get("fee") and t["fee"].get("currency")
+                        else "",
+                        timestamp=datetime.fromtimestamp(t["timestamp"] / 1000, tz=UTC)
+                        if t.get("timestamp")
+                        else datetime.now(UTC),
+                    )
+                )
 
         return OrderStatus(
             exchange_order_id=order["id"],
@@ -422,8 +458,14 @@ class LiveAdapter(ExchangeAdapter):
             filled_amount=Decimal(str(order.get("filled", 0))),
             remaining_amount=Decimal(str(order.get("remaining", order["amount"]))),
             avg_fill_price=Decimal(str(order["average"])) if order.get("average") else None,
-            fee=Decimal(str(order["fee"]["cost"])) if order.get("fee") and order["fee"].get("cost") else Decimal("0"),
-            fee_currency=order["fee"]["currency"] if order.get("fee") and order["fee"].get("currency") else "",
-            timestamp=datetime.fromtimestamp(order["timestamp"] / 1000, tz=UTC) if order.get("timestamp") else datetime.now(UTC),
+            fee=Decimal(str(order["fee"]["cost"]))
+            if order.get("fee") and order["fee"].get("cost")
+            else Decimal("0"),
+            fee_currency=order["fee"]["currency"]
+            if order.get("fee") and order["fee"].get("currency")
+            else "",
+            timestamp=datetime.fromtimestamp(order["timestamp"] / 1000, tz=UTC)
+            if order.get("timestamp")
+            else datetime.now(UTC),
             trades=trades,
         )

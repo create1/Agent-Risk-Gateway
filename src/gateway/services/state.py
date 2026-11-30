@@ -113,11 +113,13 @@ class StateService:
             .select_from(Order)
             .where(Order.agent_id == agent_id)
             .where(
-                Order.status.in_([
-                    OrderStatus.SUBMITTED.value,
-                    OrderStatus.OPEN.value,
-                    OrderStatus.PARTIALLY_FILLED.value,
-                ])
+                Order.status.in_(
+                    [
+                        OrderStatus.SUBMITTED.value,
+                        OrderStatus.OPEN.value,
+                        OrderStatus.PARTIALLY_FILLED.value,
+                    ]
+                )
             )
         )
         return result.scalar_one() or 0

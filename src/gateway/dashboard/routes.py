@@ -49,8 +49,11 @@ from gateway.services.webhooks import (
     list_webhooks,
     update_webhook,
 )
+from gateway.settings import get_settings
 
 logger = get_logger(__name__)
+
+_settings = get_settings()
 
 router = APIRouter()
 
@@ -125,6 +128,7 @@ async def login_page(
             "request": request,
             "is_setup": not has_admin,
             "error": None,
+            "feedback_url": _settings.feedback_url,
         },
     )
 
@@ -152,6 +156,7 @@ async def login_submit(
                 "request": request,
                 "is_setup": False,
                 "error": "Invalid username or password",
+                "feedback_url": _settings.feedback_url,
             },
             status_code=401,
         )
@@ -290,6 +295,7 @@ async def overview(
             "global_kill_engaged": global_kill_engaged,
             "agents": agents_data,
             "pending_approvals": pending_approvals,
+            "feedback_url": _settings.feedback_url,
         },
     )
 
@@ -346,6 +352,7 @@ async def approvals_page(
             "request": request,
             "admin": admin,
             "approvals": approvals,
+            "feedback_url": _settings.feedback_url,
         },
     )
 
@@ -441,6 +448,7 @@ async def agents_page(
             "request": request,
             "admin": admin,
             "agents": agents_data,
+            "feedback_url": _settings.feedback_url,
         },
     )
 
@@ -516,6 +524,7 @@ async def agent_detail(
                 for t in tokens
             ],
             "promotion_criteria": promotion_criteria,
+            "feedback_url": _settings.feedback_url,
         },
     )
 
@@ -655,6 +664,7 @@ async def activity_page(
             "agent_names": agent_names,
             "current_agent": agent,
             "current_result": result_filter,
+            "feedback_url": _settings.feedback_url,
         },
     )
 
@@ -707,6 +717,7 @@ async def audit_page(
                 "verified_entries": verification.verified_entries,
                 "error": verification.error_message,
             },
+            "feedback_url": _settings.feedback_url,
         },
     )
 
@@ -750,6 +761,7 @@ async def settings_page(
                 }
                 for w in webhooks_list
             ],
+            "feedback_url": _settings.feedback_url,
         },
     )
 

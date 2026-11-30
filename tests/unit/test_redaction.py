@@ -3,11 +3,11 @@
 import pytest
 
 from gateway.redaction import (
-    register_secret,
     clear_registered_secrets,
-    redact_string,
-    redact_dict,
     redact,
+    redact_dict,
+    redact_string,
+    register_secret,
 )
 
 

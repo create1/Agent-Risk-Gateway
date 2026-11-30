@@ -3,7 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock, patch
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 import pytest_asyncio
@@ -12,7 +12,6 @@ from gateway.auth.tokens import TokenInfo
 from gateway.db.models import (
     Agent,
     AgentMode,
-    AgentPolicy,
     AgentStatus,
     ExchangeAccount,
     Order,
@@ -248,8 +247,10 @@ class TestOrderService:
         settings = MagicMock()
         settings.approval_expiry_minutes = 60
         settings.usd_equivalents = ["USD", "USDT", "USDC"]
-        with patch("gateway.services.orders.get_settings", return_value=settings), \
-             patch("gateway.services.pricing.get_settings", return_value=settings):
+        with (
+            patch("gateway.services.orders.get_settings", return_value=settings),
+            patch("gateway.services.pricing.get_settings", return_value=settings),
+        ):
             yield settings
 
     @pytest_asyncio.fixture
@@ -558,7 +559,9 @@ class TestOrderService:
     # Integration-like tests for submit_order path
 
     @patch("gateway.services.orders.write_audit_entry", new_callable=AsyncMock)
-    async def test_submit_order_agent_not_found(self, mock_audit, service, mock_session, mock_token):
+    async def test_submit_order_agent_not_found(
+        self, mock_audit, service, mock_session, mock_token
+    ):
         """Test submit_order raises when agent not found."""
         mock_result = MagicMock()
         mock_result.scalar_one_or_none.return_value = None
@@ -579,7 +582,9 @@ class TestOrderService:
         assert "not found" in str(exc_info.value).lower()
 
     @patch("gateway.services.orders.write_audit_entry", new_callable=AsyncMock)
-    async def test_submit_order_agent_inactive(self, mock_audit, service, mock_session, mock_token, mock_agent):
+    async def test_submit_order_agent_inactive(
+        self, mock_audit, service, mock_session, mock_token, mock_agent
+    ):
         """Test submit_order raises when agent is inactive."""
         mock_agent.status = MagicMock()
         mock_agent.status.value = "inactive"
@@ -603,7 +608,9 @@ class TestOrderService:
         assert "inactive" in str(exc_info.value).lower()
 
     @patch("gateway.services.orders.write_audit_entry", new_callable=AsyncMock)
-    async def test_submit_order_validation_fails(self, mock_audit, service, mock_session, mock_token, mock_agent):
+    async def test_submit_order_validation_fails(
+        self, mock_audit, service, mock_session, mock_token, mock_agent
+    ):
         """Test submit_order raises on invalid request."""
         mock_agent.status = AgentStatus.ACTIVE
 
@@ -624,7 +631,9 @@ class TestOrderService:
             await service.submit_order(mock_token, request)
 
     @patch("gateway.services.orders.write_audit_entry", new_callable=AsyncMock)
-    async def test_submit_order_kill_switch_engaged(self, mock_audit, service, mock_session, mock_token, mock_agent):
+    async def test_submit_order_kill_switch_engaged(
+        self, mock_audit, service, mock_session, mock_token, mock_agent
+    ):
         """Test submit_order raises when kill switch is engaged."""
         mock_agent.status = AgentStatus.ACTIVE
 
@@ -647,7 +656,9 @@ class TestOrderService:
             await service.submit_order(mock_token, request)
 
     @patch("gateway.services.orders.write_audit_entry", new_callable=AsyncMock)
-    async def test_submit_order_unknown_symbol(self, mock_audit, service, mock_session, mock_adapter, mock_token, mock_agent):
+    async def test_submit_order_unknown_symbol(
+        self, mock_audit, service, mock_session, mock_adapter, mock_token, mock_agent
+    ):
         """Test submit_order raises on unknown symbol."""
         mock_agent.status = AgentStatus.ACTIVE
 
@@ -673,7 +684,9 @@ class TestOrderService:
         assert "Unknown symbol" in str(exc_info.value)
 
     @patch("gateway.services.orders.write_audit_entry", new_callable=AsyncMock)
-    async def test_submit_order_amount_below_min(self, mock_audit, service, mock_session, mock_adapter, mock_token, mock_agent):
+    async def test_submit_order_amount_below_min(
+        self, mock_audit, service, mock_session, mock_adapter, mock_token, mock_agent
+    ):
         """Test submit_order raises when amount below minimum."""
         mock_agent.status = AgentStatus.ACTIVE
 
@@ -703,7 +716,9 @@ class TestOrderService:
         assert "below minimum" in str(exc_info.value)
 
     @patch("gateway.services.orders.write_audit_entry", new_callable=AsyncMock)
-    async def test_submit_order_amount_above_max(self, mock_audit, service, mock_session, mock_adapter, mock_token, mock_agent):
+    async def test_submit_order_amount_above_max(
+        self, mock_audit, service, mock_session, mock_adapter, mock_token, mock_agent
+    ):
         """Test submit_order raises when amount above maximum."""
         mock_agent.status = AgentStatus.ACTIVE
 
@@ -733,7 +748,9 @@ class TestOrderService:
         assert "above maximum" in str(exc_info.value)
 
     @patch("gateway.services.orders.write_audit_entry", new_callable=AsyncMock)
-    async def test_submit_order_price_unavailable(self, mock_audit, service, mock_session, mock_adapter, mock_token, mock_agent):
+    async def test_submit_order_price_unavailable(
+        self, mock_audit, service, mock_session, mock_adapter, mock_token, mock_agent
+    ):
         """Test submit_order raises when price unavailable."""
         mock_agent.status = AgentStatus.ACTIVE
 
@@ -765,7 +782,9 @@ class TestOrderService:
             await service.submit_order(mock_token, request)
 
     @patch("gateway.services.orders.write_audit_entry", new_callable=AsyncMock)
-    async def test_submit_order_no_policy(self, mock_audit, service, mock_session, mock_adapter, mock_token, mock_agent):
+    async def test_submit_order_no_policy(
+        self, mock_audit, service, mock_session, mock_adapter, mock_token, mock_agent
+    ):
         """Test submit_order raises when no policy configured."""
         mock_agent.status = AgentStatus.ACTIVE
 
@@ -791,7 +810,9 @@ class TestOrderService:
         mock_market.max_amount = None
         mock_adapter.get_market.return_value = mock_market
 
-        service._pricing.get_order_notional_usd = AsyncMock(return_value=(Decimal("50000"), Decimal("50000")))
+        service._pricing.get_order_notional_usd = AsyncMock(
+            return_value=(Decimal("50000"), Decimal("50000"))
+        )
         service._pricing.get_mid_price = AsyncMock(return_value=Decimal("50000"))
 
         request = OrderRequest(
@@ -809,7 +830,18 @@ class TestOrderService:
         assert "No policy configured" in str(exc_info.value)
 
     @patch("gateway.services.orders.write_audit_entry", new_callable=AsyncMock)
-    async def test_submit_order_policy_error(self, mock_audit, service, mock_session, mock_adapter, mock_opa, mock_token, mock_agent, mock_policy, mock_exchange_account):
+    async def test_submit_order_policy_error(
+        self,
+        mock_audit,
+        service,
+        mock_session,
+        mock_adapter,
+        mock_opa,
+        mock_token,
+        mock_agent,
+        mock_policy,
+        mock_exchange_account,
+    ):
         """Test submit_order raises on OPA error."""
         mock_agent.status = AgentStatus.ACTIVE
 
@@ -825,21 +857,25 @@ class TestOrderService:
         mock_market.max_amount = None
         mock_adapter.get_market.return_value = mock_market
 
-        service._pricing.get_order_notional_usd = AsyncMock(return_value=(Decimal("50000"), Decimal("50000")))
+        service._pricing.get_order_notional_usd = AsyncMock(
+            return_value=(Decimal("50000"), Decimal("50000"))
+        )
         service._pricing.get_mid_price = AsyncMock(return_value=Decimal("50000"))
-        
+
         # Mock _get_agent_policy to return the mock policy
         service._get_agent_policy = AsyncMock(return_value=mock_policy)
-        
-        service._state.get_agent_state = AsyncMock(return_value={
-            "daily_notional_usd": Decimal("0"),
-            "daily_realized_pnl_usd": Decimal("0"),
-            "open_orders": 0,
-            "orders_last_minute": 0,
-            "position_notional_usd": Decimal("0"),
-            "allocation_used_usd": Decimal("0"),
-            "position_qty": Decimal("0"),
-        })
+
+        service._state.get_agent_state = AsyncMock(
+            return_value={
+                "daily_notional_usd": Decimal("0"),
+                "daily_realized_pnl_usd": Decimal("0"),
+                "open_orders": 0,
+                "orders_last_minute": 0,
+                "position_notional_usd": Decimal("0"),
+                "allocation_used_usd": Decimal("0"),
+                "position_qty": Decimal("0"),
+            }
+        )
 
         mock_opa.evaluate_order.side_effect = PolicyUnavailableError("OPA down")
 
@@ -856,7 +892,18 @@ class TestOrderService:
             await service.submit_order(mock_token, request)
 
     @patch("gateway.services.orders.write_audit_entry", new_callable=AsyncMock)
-    async def test_submit_order_policy_denied(self, mock_audit, service, mock_session, mock_adapter, mock_opa, mock_token, mock_agent, mock_policy, mock_exchange_account):
+    async def test_submit_order_policy_denied(
+        self,
+        mock_audit,
+        service,
+        mock_session,
+        mock_adapter,
+        mock_opa,
+        mock_token,
+        mock_agent,
+        mock_policy,
+        mock_exchange_account,
+    ):
         """Test submit_order raises when policy denies order."""
         mock_agent.status = AgentStatus.ACTIVE
         mock_agent.policy_version = 1
@@ -873,19 +920,23 @@ class TestOrderService:
         mock_market.max_amount = None
         mock_adapter.get_market.return_value = mock_market
 
-        service._pricing.get_order_notional_usd = AsyncMock(return_value=(Decimal("50000"), Decimal("50000")))
+        service._pricing.get_order_notional_usd = AsyncMock(
+            return_value=(Decimal("50000"), Decimal("50000"))
+        )
         service._pricing.get_mid_price = AsyncMock(return_value=Decimal("50000"))
         service._get_agent_policy = AsyncMock(return_value=mock_policy)
         service._get_exchange_account = AsyncMock(return_value=mock_exchange_account)
-        service._state.get_agent_state = AsyncMock(return_value={
-            "daily_notional_usd": Decimal("0"),
-            "daily_realized_pnl_usd": Decimal("0"),
-            "open_orders": 0,
-            "orders_last_minute": 0,
-            "position_notional_usd": Decimal("0"),
-            "allocation_used_usd": Decimal("0"),
-            "position_qty": Decimal("0"),
-        })
+        service._state.get_agent_state = AsyncMock(
+            return_value={
+                "daily_notional_usd": Decimal("0"),
+                "daily_realized_pnl_usd": Decimal("0"),
+                "open_orders": 0,
+                "orders_last_minute": 0,
+                "position_notional_usd": Decimal("0"),
+                "allocation_used_usd": Decimal("0"),
+                "position_qty": Decimal("0"),
+            }
+        )
 
         violations = [{"rule": "max_notional", "message": "Order too large"}]
         mock_opa.evaluate_order.return_value = PolicyDecision(
@@ -910,7 +961,18 @@ class TestOrderService:
         assert exc_info.value.details["violations"] == violations
 
     @patch("gateway.services.orders.write_audit_entry", new_callable=AsyncMock)
-    async def test_submit_order_requires_approval(self, mock_audit, service, mock_session, mock_adapter, mock_opa, mock_token, mock_agent, mock_policy, mock_exchange_account):
+    async def test_submit_order_requires_approval(
+        self,
+        mock_audit,
+        service,
+        mock_session,
+        mock_adapter,
+        mock_opa,
+        mock_token,
+        mock_agent,
+        mock_policy,
+        mock_exchange_account,
+    ):
         """Test submit_order raises when approval required."""
         mock_agent.status = AgentStatus.ACTIVE
         mock_agent.policy_version = 1
@@ -927,19 +989,23 @@ class TestOrderService:
         mock_market.max_amount = None
         mock_adapter.get_market.return_value = mock_market
 
-        service._pricing.get_order_notional_usd = AsyncMock(return_value=(Decimal("50000"), Decimal("50000")))
+        service._pricing.get_order_notional_usd = AsyncMock(
+            return_value=(Decimal("50000"), Decimal("50000"))
+        )
         service._pricing.get_mid_price = AsyncMock(return_value=Decimal("50000"))
         service._get_agent_policy = AsyncMock(return_value=mock_policy)
         service._get_exchange_account = AsyncMock(return_value=mock_exchange_account)
-        service._state.get_agent_state = AsyncMock(return_value={
-            "daily_notional_usd": Decimal("0"),
-            "daily_realized_pnl_usd": Decimal("0"),
-            "open_orders": 0,
-            "orders_last_minute": 0,
-            "position_notional_usd": Decimal("0"),
-            "allocation_used_usd": Decimal("0"),
-            "position_qty": Decimal("0"),
-        })
+        service._state.get_agent_state = AsyncMock(
+            return_value={
+                "daily_notional_usd": Decimal("0"),
+                "daily_realized_pnl_usd": Decimal("0"),
+                "open_orders": 0,
+                "orders_last_minute": 0,
+                "position_notional_usd": Decimal("0"),
+                "allocation_used_usd": Decimal("0"),
+                "position_qty": Decimal("0"),
+            }
+        )
 
         mock_opa.evaluate_order.return_value = PolicyDecision(
             result="require_approval",
@@ -963,7 +1029,17 @@ class TestOrderService:
         assert "approval_id" in exc_info.value.details
 
     @patch("gateway.services.orders.write_audit_entry", new_callable=AsyncMock)
-    async def test_submit_order_no_exchange_account(self, mock_audit, service, mock_session, mock_adapter, mock_opa, mock_token, mock_agent, mock_policy):
+    async def test_submit_order_no_exchange_account(
+        self,
+        mock_audit,
+        service,
+        mock_session,
+        mock_adapter,
+        mock_opa,
+        mock_token,
+        mock_agent,
+        mock_policy,
+    ):
         """Test submit_order raises when no exchange account."""
         mock_agent.status = AgentStatus.ACTIVE
         mock_agent.policy_version = 1
@@ -980,19 +1056,23 @@ class TestOrderService:
         mock_market.max_amount = None
         mock_adapter.get_market.return_value = mock_market
 
-        service._pricing.get_order_notional_usd = AsyncMock(return_value=(Decimal("50000"), Decimal("50000")))
+        service._pricing.get_order_notional_usd = AsyncMock(
+            return_value=(Decimal("50000"), Decimal("50000"))
+        )
         service._pricing.get_mid_price = AsyncMock(return_value=Decimal("50000"))
         service._get_agent_policy = AsyncMock(return_value=mock_policy)
         service._get_exchange_account = AsyncMock(return_value=None)  # No exchange account
-        service._state.get_agent_state = AsyncMock(return_value={
-            "daily_notional_usd": Decimal("0"),
-            "daily_realized_pnl_usd": Decimal("0"),
-            "open_orders": 0,
-            "orders_last_minute": 0,
-            "position_notional_usd": Decimal("0"),
-            "allocation_used_usd": Decimal("0"),
-            "position_qty": Decimal("0"),
-        })
+        service._state.get_agent_state = AsyncMock(
+            return_value={
+                "daily_notional_usd": Decimal("0"),
+                "daily_realized_pnl_usd": Decimal("0"),
+                "open_orders": 0,
+                "orders_last_minute": 0,
+                "position_notional_usd": Decimal("0"),
+                "allocation_used_usd": Decimal("0"),
+                "position_qty": Decimal("0"),
+            }
+        )
 
         mock_opa.evaluate_order.return_value = PolicyDecision(
             result="allow",
@@ -1016,7 +1096,18 @@ class TestOrderService:
         assert "exchange account" in str(exc_info.value).lower()
 
     @patch("gateway.services.orders.write_audit_entry", new_callable=AsyncMock)
-    async def test_submit_order_killswitch_authoritative(self, mock_audit, service, mock_session, mock_adapter, mock_opa, mock_token, mock_agent, mock_policy, mock_exchange_account):
+    async def test_submit_order_killswitch_authoritative(
+        self,
+        mock_audit,
+        service,
+        mock_session,
+        mock_adapter,
+        mock_opa,
+        mock_token,
+        mock_agent,
+        mock_policy,
+        mock_exchange_account,
+    ):
         """Test submit_order checks authoritative kill switch before sending."""
         mock_agent.status = AgentStatus.ACTIVE
         mock_agent.policy_version = 1
@@ -1029,26 +1120,32 @@ class TestOrderService:
         # Initial check passes
         service._killswitch.is_engaged = AsyncMock(return_value=(False, None))
         # Authoritative check fails
-        service._killswitch.check_postgres_authoritative = AsyncMock(return_value=(True, "Emergency"))
+        service._killswitch.check_postgres_authoritative = AsyncMock(
+            return_value=(True, "Emergency")
+        )
 
         mock_market = MagicMock()
         mock_market.min_amount = None
         mock_market.max_amount = None
         mock_adapter.get_market.return_value = mock_market
 
-        service._pricing.get_order_notional_usd = AsyncMock(return_value=(Decimal("50000"), Decimal("50000")))
+        service._pricing.get_order_notional_usd = AsyncMock(
+            return_value=(Decimal("50000"), Decimal("50000"))
+        )
         service._pricing.get_mid_price = AsyncMock(return_value=Decimal("50000"))
         service._get_agent_policy = AsyncMock(return_value=mock_policy)
         service._get_exchange_account = AsyncMock(return_value=mock_exchange_account)
-        service._state.get_agent_state = AsyncMock(return_value={
-            "daily_notional_usd": Decimal("0"),
-            "daily_realized_pnl_usd": Decimal("0"),
-            "open_orders": 0,
-            "orders_last_minute": 0,
-            "position_notional_usd": Decimal("0"),
-            "allocation_used_usd": Decimal("0"),
-            "position_qty": Decimal("0"),
-        })
+        service._state.get_agent_state = AsyncMock(
+            return_value={
+                "daily_notional_usd": Decimal("0"),
+                "daily_realized_pnl_usd": Decimal("0"),
+                "open_orders": 0,
+                "orders_last_minute": 0,
+                "position_notional_usd": Decimal("0"),
+                "allocation_used_usd": Decimal("0"),
+                "position_qty": Decimal("0"),
+            }
+        )
 
         mock_opa.evaluate_order.return_value = PolicyDecision(
             result="allow",
@@ -1070,7 +1167,18 @@ class TestOrderService:
             await service.submit_order(mock_token, request)
 
     @patch("gateway.services.orders.write_audit_entry", new_callable=AsyncMock)
-    async def test_submit_order_exchange_error(self, mock_audit, service, mock_session, mock_adapter, mock_opa, mock_token, mock_agent, mock_policy, mock_exchange_account):
+    async def test_submit_order_exchange_error(
+        self,
+        mock_audit,
+        service,
+        mock_session,
+        mock_adapter,
+        mock_opa,
+        mock_token,
+        mock_agent,
+        mock_policy,
+        mock_exchange_account,
+    ):
         """Test submit_order handles exchange errors."""
         from gateway.exchanges.adapter import ExchangeError
 
@@ -1090,19 +1198,23 @@ class TestOrderService:
         mock_market.max_amount = None
         mock_adapter.get_market.return_value = mock_market
 
-        service._pricing.get_order_notional_usd = AsyncMock(return_value=(Decimal("50000"), Decimal("50000")))
+        service._pricing.get_order_notional_usd = AsyncMock(
+            return_value=(Decimal("50000"), Decimal("50000"))
+        )
         service._pricing.get_mid_price = AsyncMock(return_value=Decimal("50000"))
         service._get_agent_policy = AsyncMock(return_value=mock_policy)
         service._get_exchange_account = AsyncMock(return_value=mock_exchange_account)
-        service._state.get_agent_state = AsyncMock(return_value={
-            "daily_notional_usd": Decimal("0"),
-            "daily_realized_pnl_usd": Decimal("0"),
-            "open_orders": 0,
-            "orders_last_minute": 0,
-            "position_notional_usd": Decimal("0"),
-            "allocation_used_usd": Decimal("0"),
-            "position_qty": Decimal("0"),
-        })
+        service._state.get_agent_state = AsyncMock(
+            return_value={
+                "daily_notional_usd": Decimal("0"),
+                "daily_realized_pnl_usd": Decimal("0"),
+                "open_orders": 0,
+                "orders_last_minute": 0,
+                "position_notional_usd": Decimal("0"),
+                "allocation_used_usd": Decimal("0"),
+                "position_qty": Decimal("0"),
+            }
+        )
 
         mock_opa.evaluate_order.return_value = PolicyDecision(
             result="allow",
@@ -1126,7 +1238,18 @@ class TestOrderService:
             await service.submit_order(mock_token, request)
 
     @patch("gateway.services.orders.write_audit_entry", new_callable=AsyncMock)
-    async def test_submit_order_success(self, mock_audit, service, mock_session, mock_adapter, mock_opa, mock_token, mock_agent, mock_policy, mock_exchange_account):
+    async def test_submit_order_success(
+        self,
+        mock_audit,
+        service,
+        mock_session,
+        mock_adapter,
+        mock_opa,
+        mock_token,
+        mock_agent,
+        mock_policy,
+        mock_exchange_account,
+    ):
         """Test successful order submission."""
         from gateway.exchanges.adapter import OrderResult
 
@@ -1146,19 +1269,23 @@ class TestOrderService:
         mock_market.max_amount = None
         mock_adapter.get_market.return_value = mock_market
 
-        service._pricing.get_order_notional_usd = AsyncMock(return_value=(Decimal("50000"), Decimal("50000")))
+        service._pricing.get_order_notional_usd = AsyncMock(
+            return_value=(Decimal("50000"), Decimal("50000"))
+        )
         service._pricing.get_mid_price = AsyncMock(return_value=Decimal("50000"))
         service._get_agent_policy = AsyncMock(return_value=mock_policy)
         service._get_exchange_account = AsyncMock(return_value=mock_exchange_account)
-        service._state.get_agent_state = AsyncMock(return_value={
-            "daily_notional_usd": Decimal("0"),
-            "daily_realized_pnl_usd": Decimal("0"),
-            "open_orders": 0,
-            "orders_last_minute": 0,
-            "position_notional_usd": Decimal("0"),
-            "allocation_used_usd": Decimal("0"),
-            "position_qty": Decimal("0"),
-        })
+        service._state.get_agent_state = AsyncMock(
+            return_value={
+                "daily_notional_usd": Decimal("0"),
+                "daily_realized_pnl_usd": Decimal("0"),
+                "open_orders": 0,
+                "orders_last_minute": 0,
+                "position_notional_usd": Decimal("0"),
+                "allocation_used_usd": Decimal("0"),
+                "position_qty": Decimal("0"),
+            }
+        )
         service._state.record_order_submitted = AsyncMock()
 
         mock_opa.evaluate_order.return_value = PolicyDecision(
@@ -1196,7 +1323,9 @@ class TestOrderService:
         service._state.record_order_submitted.assert_called_once()
 
     @patch("gateway.services.orders.write_audit_entry", new_callable=AsyncMock)
-    async def test_submit_order_idempotent(self, mock_audit, service, mock_session, mock_adapter, mock_token, mock_agent):
+    async def test_submit_order_idempotent(
+        self, mock_audit, service, mock_session, mock_adapter, mock_token, mock_agent
+    ):
         """Test submit_order returns existing order for same client_order_id."""
         mock_agent.status = AgentStatus.ACTIVE
 

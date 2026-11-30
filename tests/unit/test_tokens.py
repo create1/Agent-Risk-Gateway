@@ -4,24 +4,23 @@ NOTE: Database tests require PostgreSQL because they use ARRAY types.
 They are skipped when running against SQLite.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
-import pytest_asyncio
 
 from gateway.auth.tokens import (
-    generate_token,
-    create_token,
-    validate_token,
-    revoke_token,
     TOKEN_PREFIX,
+    create_token,
+    generate_token,
+    revoke_token,
+    validate_token,
 )
-from gateway.db.models import Agent, AgentMode, AgentStatus, AgentToken
 
 
 def _using_sqlite():
     try:
         from gateway.db.session import DATABASE_URL
+
         return "sqlite" in DATABASE_URL
     except Exception:
         return True
@@ -65,7 +64,7 @@ class TestCreateToken:
         assert token_record.agent_id == test_agent.id
         assert "read" in token_record.scopes
         assert "trade" in token_record.scopes
-        assert token_record.expires_at > datetime.now(timezone.utc)
+        assert token_record.expires_at > datetime.now(UTC)
 
     @pytest.mark.asyncio
     async def test_token_expires_correctly(self, db_session, test_agent):
@@ -78,7 +77,7 @@ class TestCreateToken:
         )
         await db_session.commit()
 
-        expected = datetime.now(timezone.utc) + timedelta(days=7)
+        expected = datetime.now(UTC) + timedelta(days=7)
         diff = abs((token_record.expires_at - expected).total_seconds())
         assert diff < 60
 
@@ -123,7 +122,7 @@ class TestValidateToken:
             ["read"],
             expiry_days=1,
         )
-        token_record.expires_at = datetime.now(timezone.utc) - timedelta(hours=1)
+        token_record.expires_at = datetime.now(UTC) - timedelta(hours=1)
         await db_session.commit()
 
         result = await validate_token(db_session, full_token)
@@ -137,7 +136,7 @@ class TestValidateToken:
             test_agent.id,
             ["read"],
         )
-        token_record.revoked_at = datetime.now(timezone.utc)
+        token_record.revoked_at = datetime.now(UTC)
         await db_session.commit()
 
         result = await validate_token(db_session, full_token)
@@ -189,7 +188,7 @@ class TestRevokeToken:
             test_agent.id,
             ["read"],
         )
-        token_record.revoked_at = datetime.now(timezone.utc)
+        token_record.revoked_at = datetime.now(UTC)
         await db_session.commit()
 
         result = await revoke_token(db_session, token_record.id)

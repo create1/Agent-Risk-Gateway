@@ -1,8 +1,7 @@
 """Tests for policy YAML loader."""
 
-from decimal import Decimal
-from pathlib import Path
 import tempfile
+from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
@@ -11,8 +10,8 @@ from gateway.services.policy_loader import (
     AgentPolicy,
     PolicyRules,
     TradingHours,
-    load_policy_from_yaml,
     load_policy_from_dict,
+    load_policy_from_yaml,
 )
 
 
