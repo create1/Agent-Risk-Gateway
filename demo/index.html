@@ -199,6 +199,13 @@
       <pre id="audit"></pre>
     </section>
 
+    <section class="card" id="record">
+      <h2>Past paper record</h2>
+      <p class="muted">Rule: after a red day, buy 0.001 BTC at that close. Sell at the close of the next green day. A trade finished ahead only if the sell price was higher. This is history, not a call on the next buy.</p>
+      <p id="record-summary" class="muted">Loading the last 90 completed daily candles.</p>
+      <ul class="log" id="record-list"></ul>
+    </section>
+
     <section class="card">
       <h2>Desk log</h2>
       <ul class="log" id="log"><li class="muted">No orders yet.</li></ul>
@@ -431,6 +438,48 @@
       save();
       render();
     });
+
+    function paintRecord(candles) {
+      const trades = [];
+      let openPos = null;
+      candles.forEach(function (c) {
+        const red = c.close < c.open;
+        const green = c.close > c.open;
+        if (openPos === null && red) {
+          openPos = { buy: c.close, buyDate: c.date };
+        } else if (openPos !== null && green) {
+          trades.push({
+            buyDate: openPos.buyDate,
+            buy: openPos.buy,
+            sellDate: c.date,
+            sell: c.close,
+            ahead: c.close > openPos.buy
+          });
+          openPos = null;
+        }
+      });
+      const ahead = trades.filter(function (t) { return t.ahead; }).length;
+      const behind = trades.length - ahead;
+      const summary = document.getElementById("record-summary");
+      const first = candles[0].date;
+      const last = candles[candles.length - 1].date;
+      summary.textContent = trades.length + " finished trades from " + first + " to " + last + ". " + ahead + " finished ahead. " + behind + " finished behind." + (openPos ? " One trade is still open." : "");
+      const list = document.getElementById("record-list");
+      list.textContent = "";
+      trades.slice(-8).reverse().forEach(function (t) {
+        const item = document.createElement("li");
+        const change = ((t.sell - t.buy) / t.buy) * 100;
+        item.textContent = t.buyDate + " → " + t.sellDate + "  " + (t.ahead ? "ahead" : "behind") + "  " + change.toFixed(2) + "%";
+        list.appendChild(item);
+      });
+    }
+
+    fetch("btc-daily.json")
+      .then(function (res) { return res.json(); })
+      .then(function (data) { paintRecord(data.candles); })
+      .catch(function () {
+        document.getElementById("record-summary").textContent = "The daily candle file did not load.";
+      });
 
     document.getElementById("last-price").textContent = money(PRICE);
     render();
